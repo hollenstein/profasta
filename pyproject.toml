@@ -2,26 +2,33 @@
 name = "profasta"
 description = "A Python library for working with protein containing FASTA files."
 readme = "README.md"
-license = { file = "LICENSE.md" }
+license = "MIT"
+license-files = ["LICENSE.md"]
 authors = [
     { name = "David M. Hollenstein", email = "hollenstein.david@gmail.com" },
 ]
+requires-python = ">=3.11"
+keywords = ["fasta", "bioinformatics", "mass spectrometry", "proteomics"]
 classifiers = [
     "Development Status :: 3 - Alpha",
-    "License :: OSI Approved :: MIT License",
+    "Intended Audience :: Science/Research",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering :: Bio-Informatics",
 ]
-keywords = ["fasta", "bioinformatics", "mass spectrometry", "proteomics"]
-requires-python = ">=3.11"
 dynamic = ["version"]
 
-[project.optional-dependencies]
-tests = ["pytest"]
-dev = ["pytest"]
-
 [project.urls]
-repository = "https://github.com/hollenstein/profasta"
+Homepage = "https://github.com/hollenstein/profasta"
+Repository = "https://github.com/hollenstein/profasta"
+Issues = "https://github.com/hollenstein/profasta/issues"
 
 [build-system]
 requires = ["hatchling"]
@@ -30,5 +37,52 @@ build-backend = "hatchling.build"
 [tool.hatch.version]
 path = "profasta/__init__.py"
 
+[dependency-groups]
+dev = [
+    "pyrefly==1.2.0",
+    "pytest==9.1.1",
+    "pytest-cov==7.1.0",
+    "ruff==0.16.1",
+]
+
+[tool.uv]
+exclude-newer = "7 days"
+
 [tool.pytest.ini_options]
+addopts = ["--strict-config", "--strict-markers", "--import-mode=importlib"]
 testpaths = ["tests"]
+markers = [
+    "unit: fast unit tests without external resources or network access",
+    "integration: tests covering multi-component workflows and cross-module behavior",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["profasta"]
+
+[tool.coverage.report]
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+]
+show_missing = true
+
+[tool.ruff]
+extend-exclude = ["*.md"]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["profasta"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.pyrefly]
+preset = "default"
+python-version = "3.11"
+project-includes = ["profasta/**/*.py"]
+search-path = ["."]
