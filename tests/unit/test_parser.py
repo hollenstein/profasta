@@ -53,9 +53,7 @@ class TestUniprotLikeParser:
         assert parsed_header.header_fields == expected_fields
 
     def test_parse_partial_uniprot_header_with_some_tag_fields_missing(self):
-        header = (
-            "sp|O75385|ULK1_HUMAN Serine/threonine-protein kinase ULK1 OX=9606 GN=ULK1"
-        )
+        header = "sp|O75385|ULK1_HUMAN Serine/threonine-protein kinase ULK1 OX=9606 GN=ULK1"
         expected_fields = {
             "db": "sp",
             "identifier": "O75385",
@@ -178,9 +176,7 @@ class TestParserRegistry:
 
     def test_replace_unregistered_parser_raises_key_error(self):
         with pytest.raises(ValueError, match="nonexistent_parser"):
-            profasta.parser.replace_parser(
-                "nonexistent_parser", profasta.parser.DefaultParser
-            )
+            profasta.parser.replace_parser("nonexistent_parser", profasta.parser.DefaultParser)
 
     def test_list_parsers_contains_builtins(self):
         names = profasta.parser.list_parsers()
@@ -244,9 +240,7 @@ class TestWriterRegistry:
 
     def test_replace_unregistered_writer_raises_key_error(self):
         with pytest.raises(ValueError, match="nonexistent_writer"):
-            profasta.parser.replace_writer(
-                "nonexistent_writer", profasta.parser.DefaultWriter
-            )
+            profasta.parser.replace_writer("nonexistent_writer", profasta.parser.DefaultWriter)
 
     def test_list_writers_contains_builtins(self):
         names = profasta.parser.list_writers()

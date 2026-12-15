@@ -10,9 +10,7 @@ class TestProteinDatabase:
         path1.write_text(">xx|id_01|entry\nMKKK")
         path2.write_text(">xx|id_02|entry\nMRRR")
 
-        db = profasta.db.ProteinDatabase.from_fasta(
-            path1, path2, header_parser="uniprot_like"
-        )
+        db = profasta.db.ProteinDatabase.from_fasta(path1, path2, header_parser="uniprot_like")
         assert len(db) == 2
         assert "id_01" in db and "id_02" in db
         assert "a.fasta" in db.added_fasta_files and "b.fasta" in db.added_fasta_files
@@ -51,9 +49,7 @@ class TestProteinDatabase:
             file.write("\n".join(fasta_entries))
 
         protein_db = profasta.db.ProteinDatabase()
-        protein_db.add_fasta(
-            fasta_path, header_parser="uniprot_like", skip_invalid=True
-        )
+        protein_db.add_fasta(fasta_path, header_parser="uniprot_like", skip_invalid=True)
         assert len(protein_db) == 1 and "uniprot_like_01" in protein_db
 
     def test_add_fasta_adds_records_invalid_entry_headers_when_skip_invalid_is_true(self, tmp_path):  # fmt: skip
