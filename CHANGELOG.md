@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+### Changed
+- (!) Dropped Python 3.11 support; profasta now requires Python 3.12 or later.
+
 ### Added
 - The package now ships a `py.typed` marker, so type checkers use its type hints.
 

@@ -28,7 +28,7 @@ If ProFASTA doesn't meet your requirements, consider exploring these alternative
 
 ## Requirements
 
-Python >= 3.11
+Python >= 3.12
 
 ProFASTA has no dependencies beyond the Python standard library.
 
