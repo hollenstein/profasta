@@ -2,6 +2,16 @@
 
 ---
 
+## [Unreleased]
+
+### Fixed
+- Added the missing return type annotation of `DecoyWriter.with_tag()`.
+
+### Chores
+- Pinned the dev tools (pytest, pytest-cov, ruff, pyrefly) in a uv dependency group, replacing the `tests` and `dev` extras.
+- Added ruff formatting and linting, and pyrefly type checking, to the CI workflow.
+- CI now tests on Linux, Windows and macOS, and on Python 3.15.
+
 ## Version [0.1.1]
 Released: 2026-03-21
 
