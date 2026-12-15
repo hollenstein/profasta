@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Protocol, Self
 
 
 class AbstractParsedHeader(Protocol):
@@ -146,7 +146,7 @@ class DecoyWriter:
         return f"{cls.decoy_tag}{parsed_header.header}"
 
     @classmethod
-    def with_tag(cls, decoy_tag: str = "rev_"):
+    def with_tag(cls, decoy_tag: str = "rev_") -> type[Self]:
         """Create a specialized DecoyWriter class with a custom tag."""
         new_class_name = f"{cls.__name__}_{decoy_tag.rstrip('_')}"
         return type(new_class_name, (cls,), {"decoy_tag": decoy_tag})
