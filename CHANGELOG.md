@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+### Added
+- The package now ships a `py.typed` marker, so type checkers use its type hints.
+
 ### Fixed
 - Added the missing return type annotation of `DecoyWriter.with_tag()`.
 
@@ -11,6 +14,7 @@
 - Pinned the dev tools (pytest, pytest-cov, ruff, pyrefly) in a uv dependency group, replacing the `tests` and `dev` extras.
 - Added ruff formatting and linting, and pyrefly type checking, to the CI workflow.
 - CI now tests on Linux, Windows and macOS, and on Python 3.15.
+- Switched the build system from hatchling to uv_build and moved the package to a `src/` layout. The version is now declared only in `pyproject.toml`; `profasta.__version__` reads it from the installed package metadata.
 
 ## Version [0.1.1]
 Released: 2026-03-21
