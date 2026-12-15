@@ -28,7 +28,7 @@ def test_built_in_uniprot_header_parser_read_write_header_roundtrip():
     UniprotParser = profasta.parser.get_parser("uniprot")
     UniprotWriter = profasta.parser.get_writer("uniprot")
 
-    with open(FASTA_PATH, "r", encoding="utf-8") as file:
+    with open(FASTA_PATH, encoding="utf-8") as file:
         for fasta_record in profasta.io.parse_fasta(file):
             parsed_header = UniprotParser.parse(fasta_record.header)
             written_header = UniprotWriter.write(parsed_header)
@@ -42,7 +42,7 @@ def test_custom_header_parser_read_write_header_roundtrip():
     TestParser = profasta.parser.get_parser("test_parser")
     TestWriter = profasta.parser.get_writer("test_writer")
 
-    with open(FASTA_PATH, "r", encoding="utf-8") as file:
+    with open(FASTA_PATH, encoding="utf-8") as file:
         for fasta_record in profasta.io.parse_fasta(file):
             parsed_header = TestParser.parse(fasta_record.header)
             written_header = TestWriter.write(parsed_header)
@@ -68,7 +68,7 @@ def test_protein_database_write_fasta_in_append_mode(tmp_path):
     db_write.write_fasta(temp_fasta_path)
 
     db_append = profasta.ProteinDatabase()
-    db_append.add_entry(profasta.DatabaseEntry("test_header", "test_header", "seq", {}))  # fmt: skip
+    db_append.add_entry(profasta.DatabaseEntry("test_header", "test_header", "seq", {}))
     db_append.write_fasta(temp_fasta_path, append=True)
 
     db_read = profasta.ProteinDatabase()
@@ -82,7 +82,7 @@ def test_create_decoy_database(tmp_path):
     decoy_fasta_path = tmp_path / "decoy.fasta"
     db = profasta.ProteinDatabase()
     db.add_fasta(FASTA_PATH, header_parser="uniprot")
-    decoy_db = profasta.decoy.create_decoy_db(db, keep_nterm=False, keep_nterm_methionine=False)  # fmt: skip
+    decoy_db = profasta.decoy.create_decoy_db(db, keep_nterm=False, keep_nterm_methionine=False)
     decoy_db.write_fasta(decoy_fasta_path)
 
     db2 = profasta.ProteinDatabase()
@@ -108,7 +108,7 @@ def test_write_decoy_fasta(tmp_path):
     )
 
     decoy_records = {}
-    with open(decoy_fasta_path, "r", encoding="utf-8") as file:
+    with open(decoy_fasta_path, encoding="utf-8") as file:
         for record in profasta.io.parse_fasta(file):
             decoy_records[record.header] = record
 

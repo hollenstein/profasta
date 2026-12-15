@@ -66,12 +66,12 @@ class TestMakeRecordString:
 
     def test_with_no_line_breaks(self, setup):
         expected = ">Header\nACGTACGTACGTACGT"
-        assert profasta.io.make_record_string(self.header, self.sequence, line_width=-1) == expected  # fmt: skip
+        assert profasta.io.make_record_string(self.header, self.sequence, line_width=-1) == expected
 
     def test_with_line_width_5(self, setup):
         expected = ">Header\nACGTA\nCGTAC\nGTACG\nT"
-        assert profasta.io.make_record_string(self.header, self.sequence, line_width=5) == expected  # fmt: skip
+        assert profasta.io.make_record_string(self.header, self.sequence, line_width=5) == expected
 
     def test_with_line_width_longer_than_the_sequence(self, setup):
         expected = ">Header\nACGTACGTACGTACGT"
-        assert profasta.io.make_record_string(self.header, self.sequence, line_width=99) == expected  # fmt: skip
+        assert profasta.io.make_record_string(self.header, self.sequence, line_width=99) == expected

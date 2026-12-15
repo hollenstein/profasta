@@ -12,8 +12,9 @@ Functions:
 """
 
 import io
+from collections.abc import Generator, Iterable
 from dataclasses import dataclass
-from typing import IO, Generator, Iterable, Protocol
+from typing import IO, Protocol
 
 
 class AbstractFastaRecord(Protocol):

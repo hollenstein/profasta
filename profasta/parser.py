@@ -325,7 +325,7 @@ class UniprotLikeParser:
         except ValueError:
             raise ValueError(
                 f"Header does not match the minimal UniProt like pattern: {header}"
-            )
+            ) from None
         fields = {"db": db, "identifier": _id, "entry_name": entry}
 
         if len(split_header) == 1:
@@ -342,7 +342,7 @@ class UniprotLikeParser:
             fields["protein_name"] = description[: matched_start[0]].rstrip()
 
         if matched_start:  # Header contains tag fields
-            for start, end in zip(matched_start, matched_end):
+            for start, end in zip(matched_start, matched_end, strict=True):
                 matched_field = description[start:end].rstrip().split("=", maxsplit=1)
                 fields[matched_field[0]] = matched_field[1]
 

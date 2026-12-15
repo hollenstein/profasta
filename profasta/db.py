@@ -14,13 +14,10 @@ from __future__ import annotations
 
 import logging
 import pathlib
-from collections.abc import Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from os import PathLike
 from typing import (
-    Callable,
-    Iterator,
-    Optional,
     Protocol,
     Self,
 )
@@ -89,7 +86,7 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
         header_parser: str,
         overwrite: bool = False,
         skip_invalid: bool = False,
-    ) -> "ProteinDatabase":
+    ) -> ProteinDatabase:
         """Create a ProteinDatabase from one or more FASTA files.
 
         A convenience constructor that creates a new database and immediately populates
@@ -109,7 +106,7 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
                 stored in the skipped_fasta_entries attribute.
 
         Returns:
-            A `ProteinDatabase` populated with all entries from the supplied FASTA files.
+            A `ProteinDatabase` with all entries from the supplied FASTA files.
 
         Raises:
             KeyError: If `overwrite` is `False` and a duplicate identifier is found
@@ -131,7 +128,7 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
         self,
         path: PathLike,
         header_parser: str,
-        fasta_name: Optional[str] = None,
+        fasta_name: str | None = None,
         overwrite: bool = False,
         skip_invalid: bool = False,
     ):
@@ -162,7 +159,7 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
         parsed_protein_entries: list[DatabaseEntry] = []
         skipped_entry_headers: list[str] = []
 
-        with open(path, "r", encoding="utf-8") as file:
+        with open(path, encoding="utf-8") as file:
             for fasta_record in profasta.io.parse_fasta(file):
                 try:
                     parsed_header = parser.parse(fasta_record.header)
@@ -254,7 +251,7 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
         self,
         path: PathLike,
         append: bool = False,
-        header_writer: Optional[str] = None,
+        header_writer: str | None = None,
         line_width: int = 60,
     ):
         """Write all protein entries in the database to a FASTA file.
