@@ -12,15 +12,28 @@ import profasta.io
         (">H1\nMKKK\nRRR", "H1", "MKKKRRR"),
         (">H1\nMKK K\nRR R", "H1", "MKKKRRR"),
         (">H1\nMKKK\nRRR*", "H1", "MKKKRRR"),
+        ("\ufeff>H1\nMKKK\n>H2\nMAAA", "H1", "MKKK"),
+        (">H1\r\nMKKK\r\nRRR*\r\n", "H1", "MKKKRRR"),
+        (">H1\rMKKK\rRRR\r", "H1", "MKKKRRR"),
     ],
 )
 def test_parse_fasta_file(fasta_content, expected_header, expected_sequence):
-    file_buffer = io.StringIO(fasta_content)
+    file_buffer = io.StringIO(fasta_content, newline="")
     fasta_parser = profasta.io.parse_fasta(file_buffer)
     record = next(fasta_parser)
 
     assert record.header == expected_header
     assert record.sequence == expected_sequence
+
+
+@pytest.mark.parametrize("fasta_content", ["", "\ufeff", " \n\n"])
+def test_parse_fasta_yields_no_records_from_blank_input(fasta_content):
+    assert list(profasta.io.parse_fasta(io.StringIO(fasta_content))) == []
+
+
+def test_parse_fasta_raises_value_error_on_text_without_header():
+    with pytest.raises(ValueError):
+        list(profasta.io.parse_fasta(io.StringIO("id,sequence\nP1>2,MKKK\n")))
 
 
 class TestWriteFasta:

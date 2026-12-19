@@ -113,6 +113,8 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
                 across the imported files.
             ValueError: If `skip_invalid` is `False` and a FASTA header cannot be parsed
                 by `header_parser`.
+            ValueError: If the file is not UTF-8 encoded, or if it contains text but no
+                FASTA entries. This is raised regardless of `skip_invalid`.
         """
         db = cls()
         for path in paths:
@@ -153,32 +155,33 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
                 across the imported files.
             ValueError: If `skip_invalid` is `False` and a FASTA header cannot be parsed
                 by `header_parser`.
+            ValueError: If the file is not UTF-8 encoded, or if it contains text but no
+                FASTA entries. This is raised regardless of `skip_invalid`.
         """
         fasta_name = fasta_name if fasta_name is not None else pathlib.Path(path).name
         parser = get_parser(header_parser)
         parsed_protein_entries: list[DatabaseEntry] = []
         skipped_entry_headers: list[str] = []
 
-        with open(path, encoding="utf-8") as file:
-            for fasta_record in profasta.io.parse_fasta(file):
-                try:
-                    parsed_header = parser.parse(fasta_record.header)
-                except ValueError as error:
-                    if skip_invalid:
-                        skipped_entry_headers.append(fasta_record.header)
-                        continue
-                    else:
-                        raise ValueError(
-                            f"FASTA header could not be parsed with the "
-                            f"'{header_parser}' parser: '{fasta_record.header}'"
-                        ) from error
-                protein_entry = DatabaseEntry(
-                    parsed_header.identifier,
-                    parsed_header.header,
-                    fasta_record.sequence,
-                    parsed_header.header_fields,
-                )
-                parsed_protein_entries.append(protein_entry)
+        for fasta_record in _read_fasta_records(path):
+            try:
+                parsed_header = parser.parse(fasta_record.header)
+            except ValueError as error:
+                if skip_invalid:
+                    skipped_entry_headers.append(fasta_record.header)
+                    continue
+                else:
+                    raise ValueError(
+                        f"FASTA header could not be parsed with the "
+                        f"'{header_parser}' parser: '{fasta_record.header}'"
+                    ) from error
+            protein_entry = DatabaseEntry(
+                parsed_header.identifier,
+                parsed_header.header,
+                fasta_record.sequence,
+                parsed_header.header_fields,
+            )
+            parsed_protein_entries.append(protein_entry)
 
         if not overwrite:
             duplicates = [
@@ -314,3 +317,17 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
             parts.append(f"skipped_entries={total_skipped}")
 
         return "ProteinDatabase(" + ", ".join(parts) + ")"
+
+
+def _read_fasta_records(path: PathLike) -> list[profasta.io.FastaRecord]:
+    """Read all records of a FASTA file and name the file if it cannot be read."""
+    try:
+        with open(path, encoding="utf-8") as file:
+            return list(profasta.io.parse_fasta(file))
+    except UnicodeDecodeError as error:
+        raise ValueError(
+            f"Could not read '{path}', because it is not UTF-8 encoded. Save the file "
+            f"with UTF-8 encoding and try again."
+        ) from error
+    except ValueError as error:
+        raise ValueError(f"Could not read '{path}': {error}") from error

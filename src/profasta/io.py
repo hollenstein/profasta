@@ -51,19 +51,33 @@ def parse_fasta(file_object: IO[str]) -> Generator[FastaRecord, None, None]:
     Each header line is followed by one or multiple sequence lines. Multiple sequence
     lines are joined by removing new line characters into one single sequence string.
     Sequence strings are converted to uppercase and spaces and trailing "*" characters
-    are removed.
+    are removed. A leading UTF-8 byte order mark (BOM) is ignored, and LF, CRLF and CR
+    line endings are accepted.
 
     Args:
         file_object: A file object to parse.
 
     Yields:
         Yields FastaRecords.
+
+    Raises:
+        ValueError: If the file object contains text but no header line. An empty file
+            object, or one that contains only whitespace, yields no records instead.
     """
-    fasta_text = file_object.read()
+    fasta_text = file_object.read().removeprefix("\ufeff")
+    if "\r" in fasta_text:
+        fasta_text = fasta_text.replace("\r\n", "\n").replace("\r", "\n")
     if not fasta_text.startswith("\n"):
         fasta_text = "\n" + fasta_text
 
-    for block in fasta_text.split("\n>")[1:]:
+    preamble, *blocks = fasta_text.split("\n>")
+    if not blocks and preamble.strip():
+        raise ValueError(
+            "No FASTA entries found, because no line starts with '>'. Check that this "
+            "is a FASTA file."
+        )
+
+    for block in blocks:
         lines = block.split("\n")
         header = lines[0].strip()
         sequence = "".join(lines[1:]).replace(" ", "").rstrip("*").upper()

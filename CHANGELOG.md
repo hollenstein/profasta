@@ -16,6 +16,8 @@
 - An invalid `line_width` (0 or below -1) now raises a clear `ValueError` before the output file is opened. Previously, 0 emptied an existing file, and values below -1 wrote entries without their sequences.
 - `io.write_fasta()` no longer overwrites the last character when it is called repeatedly on a file opened for writing or appending. It no longer adds a missing newline itself; `ProteinDatabase.write_fasta()` and `write_decoy_fasta()` now do this reliably when appending.
 - FASTA files are now written with LF line endings on all platforms, including Windows.
+- `io.parse_fasta()` no longer loses the first entry of files that start with a UTF-8 byte order mark (BOM), and no longer leaves carriage returns in sequences when the line endings have not been converted.
+- `io.parse_fasta()` now raises a `ValueError` for input that contains text but no FASTA entries, instead of silently returning nothing. `ProteinDatabase.add_fasta()` names the file in this error, and also when a file is not UTF-8 encoded.
 
 ### Chores
 - Pinned the dev tools (pytest, pytest-cov, ruff, pyrefly) in a uv dependency group, replacing the `tests` and `dev` extras.

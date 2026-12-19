@@ -83,3 +83,16 @@ class TestProteinDatabase:
 
         assert len(protein_db) == 0
         assert len(protein_db.added_fasta_files) == 0
+
+    @pytest.mark.parametrize(
+        "content, problem",
+        [
+            (b"id,sequence\nP1,MKKK\n", "No FASTA entries"),
+            (">xx|id_01|K\u00f6ln\nMKKK".encode("latin-1"), "not UTF-8 encoded"),
+        ],
+    )
+    def test_add_fasta_names_the_file_when_it_is_not_a_utf8_fasta_file(self, tmp_path, content, problem):
+        path = tmp_path / "wrong.fasta"
+        path.write_bytes(content)
+        with pytest.raises(ValueError, match=rf"wrong\.fasta.*{problem}"):
+            profasta.db.ProteinDatabase().add_fasta(path, header_parser="default", skip_invalid=True)
