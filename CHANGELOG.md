@@ -2,12 +2,13 @@
 
 ## [Unreleased]
 
-### Changed
-- (!) Dropped Python 3.11 support; profasta now requires Python 3.12 or later.
-
 ### Added
 - The package now ships a `py.typed` marker, so type checkers use its type hints.
 - Added `io.write_fasta_file()`, which writes FASTA records to a file path.
+
+### Changed
+- (!) Dropped Python 3.11 support; profasta now requires Python 3.12 or later.
+- Removed the class attributes `UniprotParser.header_pattern`, `UniprotParser.field_names`, `UniprotWriter.field_names`, `UniprotLikeParser.field_pattern`, and `UniprotLikeWriter.tag_names`. (`UniprotLikeParser.tag_names` is kept.)
 
 ### Fixed
 - Added the missing return type annotation of `DecoyWriter.with_tag()`.
@@ -34,6 +35,7 @@
 - Added ruff formatting and linting, and pyrefly type checking, to the CI workflow.
 - CI now tests on Linux, Windows and macOS, and on Python 3.15.
 - Switched the build system from hatchling to uv_build and moved the package to a `src/` layout. The version is now declared only in `pyproject.toml`; `profasta.__version__` reads it from the installed package metadata.
+- Added a GitHub Actions release workflow for `vX.Y.Z` tags using PyPI trusted publishing.
 
 ## [0.1.1] - 2026-03-21
 
