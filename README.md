@@ -49,7 +49,7 @@ The `profasta.io.parse_fasta` function reads a FASTA file and yields `FastaRecor
 ```python
 import profasta.io
 
-with open("proteins.fasta", "r") as f:
+with open("proteins.fasta", "r", encoding="utf-8") as f:
     for record in profasta.io.parse_fasta(f):
         print(record.header, record.sequence)
 ```
@@ -89,7 +89,7 @@ The following `header_fields` keys are available after parsing with `UniprotPars
 | `identifier` | guaranteed | guaranteed | Accession or unique ID |
 | `entry_name` | guaranteed | guaranteed | Entry name |
 | `protein_name` | guaranteed | optional | Text before the first tag field |
-| `organism_name` | optional | optional | OS field |
+| `organism_name` | guaranteed | optional | OS field |
 | `organism_identifier` | optional | optional | OX field (NCBI taxonomy ID) |
 | `gene_name` | optional | optional | GN field |
 | `protein_existence` | optional | optional | PE field |
@@ -131,7 +131,7 @@ The `profasta.validation` module provides a function for checking FASTA records 
 ```python
 import profasta.validation
 
-with open("proteins.fasta", "r") as f:
+with open("proteins.fasta", "r", encoding="utf-8") as f:
     records = list(profasta.io.parse_fasta(f))
 
 issues = profasta.validation.find_header_ascii_issues(records)
