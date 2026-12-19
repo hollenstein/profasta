@@ -60,7 +60,7 @@ ProFASTA uses a registry system for header parsers and writers. Built-in parsers
 
 | Name | Description |
 |---|---|
-| `"default"` | Splits on the first whitespace; never fails |
+| `"default"` | Splits on the first whitespace; fails on empty headers |
 | `"uniprot"` | Strict UniProt format parser |
 | `"uniprot_like"` | Tolerant UniProt-like format parser |
 

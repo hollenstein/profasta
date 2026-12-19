@@ -22,6 +22,7 @@
 - `ProteinDatabase.skipped_fasta_entries` now keeps the skipped headers of all files when several added files have the same name.
 - `ProteinDatabase.add_fasta()` with `overwrite=True` now logs one summary warning per file instead of one warning per overwritten entry.
 - The error for a FASTA header that cannot be parsed now includes the file name and the position of the entry in the file.
+- The `default` header parser now raises a `ValueError` for empty or whitespace-only headers instead of an `IndexError`, so that `ProteinDatabase.add_fasta()` with `skip_invalid=True` skips these entries.
 
 ### Chores
 - Pinned the dev tools (pytest, pytest-cov, ruff, pyrefly) in a uv dependency group, replacing the `tests` and `dev` extras.

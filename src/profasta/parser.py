@@ -91,17 +91,26 @@ class ParsedHeader:
 class DefaultParser:
     """Default FASTA header parser.
 
-    The `parse` method returns a ParsedHeader object with the identifier being the
-    first whitespace-separated word of the header. The rest of the header is stored
-    in the "description" field of the `header_fields` dictionary. If there is no
-    description, the "description" key is absent from `header_fields`. This parser
-    is guaranteed to work for any FASTA header string and never fail.
+    Returns a `ParsedHeader` with the identifier set to the first
+    whitespace-separated word of the header. The rest of the header is stored in
+    the `'description'` field of `header_fields`. If there is no description,
+    the `'description'` key is absent from `header_fields`. Empty or
+    whitespace-only headers raise `ValueError`.
     """
 
     @classmethod
     def parse(cls, header: str) -> ParsedHeader:
-        """Parse a FASTA header string into a ParsedHeader object."""
+        """Parse a FASTA header string into a `ParsedHeader` object.
+
+        Raises:
+            ValueError: If `header` is empty or contains only whitespace.
+        """
         split_header = header.split(maxsplit=1)
+        if not split_header:
+            raise ValueError(
+                f"FASTA header is empty or contains only whitespace: {header!r}. "
+                "Each '>' must be followed by an identifier."
+            )
         _id = split_header[0]
         fields = {"description": split_header[1]} if len(split_header) > 1 else {}
         return ParsedHeader(_id, header, fields)

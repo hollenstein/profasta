@@ -22,6 +22,11 @@ class TestDefaultParser:
         assert parsed.identifier == "P12345"
         assert parsed.header_fields == {}
 
+    @pytest.mark.parametrize("header", ["", "   "])
+    def test_parse_empty_or_whitespace_header_raises_value_error(self, header):
+        with pytest.raises(ValueError):
+            profasta.parser.DefaultParser.parse(header)
+
 
 class TestDefaultWriter:
     def test_write_returns_original_header(self):

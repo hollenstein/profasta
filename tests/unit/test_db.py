@@ -66,6 +66,16 @@ class TestProteinDatabase:
         skipped_headers = protein_db.skipped_fasta_entries["test.fasta"]
         assert len(skipped_headers) == 1 and "not_uniprot_like_entry" in skipped_headers
 
+    def test_add_fasta_skips_empty_header_with_default_parser(self, tmp_path):
+        fasta_path = tmp_path / "test.fasta"
+        fasta_path.write_text(">P1 desc\nMKKK\n>\nMRRR\n", encoding="utf-8")
+
+        protein_db = profasta.db.ProteinDatabase()
+        protein_db.add_fasta(fasta_path, header_parser="default", skip_invalid=True)
+
+        assert list(protein_db) == ["P1"]
+        assert protein_db.skipped_fasta_entries["test.fasta"] == [""]
+
     def test_add_fasta_does_not_add_any_entries_when_failing_to_parse_a_header(self, tmp_path):
         fasta_entries = [
             ">xx|uniprot_like_01|entry\nMKKK",
