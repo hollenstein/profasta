@@ -43,19 +43,38 @@ class TestWriteFasta:
         expected = ">H1\nACGT\n>H2\nTGCA\n"
         assert buffer.getvalue() == expected
 
-    def test_append_to_file_adds_missing_newline(self):
-        buffer = io.StringIO("EXISTING_DATA")  # No trailing newline
-        buffer.seek(0, io.SEEK_END)  # Move to end as if opening in append mode
-        record = profasta.io.FastaRecord(header="H1", sequence="ACGT")
-        profasta.io.write_fasta(buffer, [record])
-        assert buffer.getvalue() == "EXISTING_DATA\n>H1\nACGT\n"
+    def test_multiple_calls_to_same_write_only_file(self, tmp_path):
+        path = tmp_path / "test.fasta"
+        with open(path, "w", encoding="utf-8") as file:
+            profasta.io.write_fasta(file, [profasta.io.FastaRecord("H1", "ACGT")])
+            profasta.io.write_fasta(file, [profasta.io.FastaRecord("H2", "TGCA")])
+        assert path.read_text(encoding="utf-8") == ">H1\nACGT\n>H2\nTGCA\n"
 
-    def test_append_to_file_with_existing_newline_does_not_add_another(self):
-        buffer = io.StringIO("EXISTING_DATA\n")  # Trailing newline
-        buffer.seek(0, io.SEEK_END)  # Move to end as if opening in append mode
-        record = profasta.io.FastaRecord(header="H1", sequence="ACGT")
-        profasta.io.write_fasta(buffer, [record])
-        assert buffer.getvalue() == "EXISTING_DATA\n>H1\nACGT\n"
+    @pytest.mark.parametrize("line_width", [0, -2])
+    def test_raises_value_error_on_invalid_line_width(self, line_width):
+        with pytest.raises(ValueError, match="line_width"):
+            profasta.io.write_fasta(io.StringIO(), [], line_width=line_width)
+
+
+class TestWriteFastaFile:
+    @pytest.mark.parametrize("line_width, expected", [(-1, b">H1\nACGT\n"), (3, b">H1\nACG\nT\n")])
+    def test_writes_lf_line_endings(self, tmp_path, line_width, expected):
+        path = tmp_path / "test.fasta"
+        profasta.io.write_fasta_file(path, [profasta.io.FastaRecord("H1", "ACGT")], line_width=line_width)
+        assert path.read_bytes() == expected
+
+    @pytest.mark.parametrize("line_width", [0, -2])
+    def test_invalid_line_width_raises_value_error_and_keeps_existing_file(self, tmp_path, line_width):
+        path = tmp_path / "test.fasta"
+        path.write_bytes(b">H1\nACGT\n")
+        with pytest.raises(ValueError, match="line_width"):
+            profasta.io.write_fasta_file(path, [profasta.io.FastaRecord("H2", "TGCA")], line_width=line_width)
+        assert path.read_bytes() == b">H1\nACGT\n"
+
+    def test_append_creates_missing_file(self, tmp_path):
+        path = tmp_path / "new.fasta"
+        profasta.io.write_fasta_file(path, [profasta.io.FastaRecord("H1", "ACGT")], append=True)
+        assert path.read_bytes() == b">H1\nACGT\n"
 
 
 class TestMakeRecordString:
@@ -75,3 +94,8 @@ class TestMakeRecordString:
     def test_with_line_width_longer_than_the_sequence(self, setup):
         expected = ">Header\nACGTACGTACGTACGT"
         assert profasta.io.make_record_string(self.header, self.sequence, line_width=99) == expected
+
+    @pytest.mark.parametrize("line_width", [0, -2])
+    def test_raises_value_error_on_invalid_line_width(self, setup, line_width):
+        with pytest.raises(ValueError, match="line_width"):
+            profasta.io.make_record_string(self.header, self.sequence, line_width=line_width)

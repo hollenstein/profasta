@@ -7,7 +7,6 @@ Functions:
         a FASTA file.
 """
 
-import pathlib
 from copy import deepcopy
 from os import PathLike
 
@@ -74,6 +73,9 @@ def write_decoy_fasta(
             position during sequence reversal. Default is True.
         line_width: The number of sequence characters per line. The default value is 60.
             If -1, the sequence is not split into multiple lines.
+
+    Raises:
+        ValueError: If `line_width` is neither -1 nor a positive number.
     """
     temp_writer = DecoyWriter.with_tag(decoy_tag)
     fasta_records = []
@@ -86,11 +88,9 @@ def write_decoy_fasta(
         header = temp_writer.write(entry)
         fasta_records.append(profasta.io.FastaRecord(header, reversed_sequence))
 
-    output_path = pathlib.Path(path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    file_open_mode = "a" if append else "w"
-    with open(output_path, file_open_mode, encoding="utf-8") as file:
-        profasta.io.write_fasta(file, fasta_records, line_width)
+    profasta.io.write_fasta_file(
+        path, fasta_records, append=append, line_width=line_width
+    )
 
 
 def _reverse_sequence(

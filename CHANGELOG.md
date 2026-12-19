@@ -9,9 +9,13 @@
 
 ### Added
 - The package now ships a `py.typed` marker, so type checkers use its type hints.
+- Added `io.write_fasta_file()`, which writes FASTA records to a file path.
 
 ### Fixed
 - Added the missing return type annotation of `DecoyWriter.with_tag()`.
+- An invalid `line_width` (0 or below -1) now raises a clear `ValueError` before the output file is opened. Previously, 0 emptied an existing file, and values below -1 wrote entries without their sequences.
+- `io.write_fasta()` no longer overwrites the last character when it is called repeatedly on a file opened for writing or appending. It no longer adds a missing newline itself; `ProteinDatabase.write_fasta()` and `write_decoy_fasta()` now do this reliably when appending.
+- FASTA files are now written with LF line endings on all platforms, including Windows.
 
 ### Chores
 - Pinned the dev tools (pytest, pytest-cov, ruff, pyrefly) in a uv dependency group, replacing the `tests` and `dev` extras.

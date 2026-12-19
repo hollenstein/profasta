@@ -117,3 +117,18 @@ def test_write_decoy_fasta(tmp_path):
         expected_header = decoy_tag + entry.header
         assert expected_header in decoy_records
         assert decoy_records[expected_header].sequence == entry.sequence[::-1]
+
+
+@pytest.mark.parametrize("existing_content", [b">x\nMA", b">x\nMA\n"])
+@pytest.mark.parametrize(
+    "write_function, expected_record",
+    [(profasta.ProteinDatabase.write_fasta, b">id\nMKR\n"), (profasta.write_decoy_fasta, b">rev_id\nMRK\n")],
+)
+def test_append_starts_on_a_new_line(tmp_path, write_function, expected_record, existing_content):
+    path = tmp_path / "existing.fasta"
+    path.write_bytes(existing_content)
+    db = profasta.ProteinDatabase()
+    db.add_entry(profasta.DatabaseEntry("id", "id", "MKR", {}))
+
+    write_function(db, path, append=True)
+    assert path.read_bytes() == b">x\nMA\n" + expected_record

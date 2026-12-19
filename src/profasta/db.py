@@ -267,6 +267,9 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
                 are written to the FASTA file.
             line_width: The number of sequence characters per line, the default value is
                 60. If -1, the sequence is not split into multiple lines.
+
+        Raises:
+            ValueError: If `line_width` is neither -1 nor a positive number.
         """
         fasta_records: list[profasta.io.AbstractFastaRecord] = []
         if header_writer is None:
@@ -279,11 +282,9 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
                     profasta.io.FastaRecord(header, protein_entry.sequence)
                 )
 
-        output_path = pathlib.Path(path)
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        file_open_mode = "a" if append else "w"
-        with open(path, file_open_mode, encoding="utf-8") as file:
-            profasta.io.write_fasta(file, fasta_records, line_width)
+        profasta.io.write_fasta_file(
+            path, fasta_records, append=append, line_width=line_width
+        )
 
     def __getitem__(self, key: str) -> AbstractDatabaseEntry:
         return self._db[key]
