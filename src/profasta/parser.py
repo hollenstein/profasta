@@ -36,6 +36,27 @@ import re
 from dataclasses import dataclass, field
 from typing import Protocol, Self
 
+# Tags of the UniProt header format in the order in which they are written, with the
+# names of the corresponding header fields.
+_TAG_FIELD_NAMES = {
+    "OS": "organism_name",
+    "OX": "organism_identifier",
+    "GN": "gene_name",
+    "PE": "protein_existence",
+    "SV": "sequence_version",
+}
+
+_TAG_VALUE_PATTERNS = {
+    "OS": re.compile(r"\S.*"),
+    "OX": re.compile(r"[0-9]+"),
+    "GN": re.compile(r"\S.*"),
+    "PE": re.compile(r"[0-9]"),
+    "SV": re.compile(r"[0-9]+"),
+}
+
+# Two uppercase letters and "=" at the start of a word; any other "=" is normal text.
+_TAG_PATTERN = re.compile(r"(?<!\S)([A-Z]{2})=")
+
 
 class AbstractParsedHeader(Protocol):
     """Abstract parsed FASTA header.
@@ -167,58 +188,70 @@ class UniprotParser:
     Parses the standard UniProt header format and stores all fields as strings:
     `db|identifier|entry_name protein_name OS=... OX=... GN=... PE=... SV=...`
 
+    The tags can be in any order. The value of a tag ends at the next tag, so that
+    organism names and gene names can contain spaces. Headers with unknown tags,
+    repeated tags or invalid tag values raise a `ValueError`. Use `UniprotLikeParser`
+    for headers that do not follow the standard format.
+
     The following `header_fields` keys are always present after parsing:
         - `db`: Source database (e.g. "sp" or "tr").
         - `identifier`: UniProt accession number (e.g. "P12345").
         - `entry_name`: UniProt entry name (e.g. "INS_HUMAN").
         - `protein_name`: Full protein name.
+        - `organism_name`: Organism name (OS field).
 
     The following `header_fields` keys are optional (only present if in the header):
-        - `organism_name`: Organism name (OS field).
         - `organism_identifier`: NCBI taxonomy ID (OX field).
         - `gene_name`: Gene name (GN field).
         - `protein_existence`: Protein existence level (PE field).
         - `sequence_version`: Sequence version (SV field).
     """
 
-    header_pattern = re.compile(
-        r"^(?P<db>\w+)\|(?P<id>[-\w]+)\|(?P<entry>\w+)\s+(?P<name>.*?)"
-        r"(?:(\s+OS=(?P<OS>[^=]+))|"
-        r"(\s+OX=(?P<OX>\d+))|"
-        r"(\s+GN=(?P<GN>\S+))|"
-        r"(\s+PE=(?P<PE>\d))|"
-        r"(\s+SV=(?P<SV>\d+)))*\s*$"
-    )
-
-    field_names = {
-        "db": "db",
-        "id": "identifier",
-        "entry": "entry_name",
-        "name": "protein_name",
-        "OS": "organism_name",
-        "OX": "organism_identifier",
-        "GN": "gene_name",
-        "PE": "protein_existence",
-        "SV": "sequence_version",
-    }
+    _id_pattern = re.compile(r"\w+\|[-\w]+\|\w+(?!\S)")
 
     @classmethod
     def parse(cls, header: str) -> ParsedHeader:
         """Parse a FASTA header string into a ParsedHeader object.
 
         Raises:
-            ValueError: If the header could not be parsed.
+            ValueError: If the header does not follow the UniProt format.
         """
-        match = cls.header_pattern.match(header)
-        if match is None:
-            raise ValueError(f"Header does not match the UniProt pattern: {header}")
-        fields = match.groupdict()
-
-        for key in ["OS", "OX", "GN", "PE", "SV"]:
-            if fields[key] is None:
-                del fields[key]
-        fields = {cls.field_names[key]: value for key, value in fields.items()}
-
+        fields, tags = _split_uniprot_header(header)
+        if cls._id_pattern.match(header) is None:
+            raise ValueError(
+                "The database, identifier or entry name contains invalid characters in "
+                f"the UniProt header {header!r}. Use only letters, digits and '_', and "
+                "'-' in the identifier."
+            )
+        if "protein_name" not in fields:
+            raise ValueError(
+                f"The protein name is missing in the UniProt header {header!r}. "
+                "Add it after the entry name."
+            )
+        for tag, value in tags:
+            if tag not in _TAG_FIELD_NAMES:
+                raise ValueError(
+                    f"Unknown tag '{tag}=' in the UniProt header {header!r}. "
+                    f"Must be one of {list(_TAG_FIELD_NAMES)}."
+                )
+            if _TAG_FIELD_NAMES[tag] in fields:
+                raise ValueError(
+                    f"The tag '{tag}=' occurs more than once in the UniProt header "
+                    f"{header!r}. Use each tag only once."
+                )
+            if _TAG_VALUE_PATTERNS[tag].fullmatch(value) is None:
+                raise ValueError(
+                    f"Invalid value {value!r} of the tag '{tag}=' in the UniProt "
+                    f"header {header!r}. 'OS=' and 'GN=' must not be empty, 'OX=' and "
+                    "'SV=' must be numbers, and 'PE=' must be a single digit, without "
+                    "a space after '='."
+                )
+            fields[_TAG_FIELD_NAMES[tag]] = value
+        if "organism_name" not in fields:
+            raise ValueError(
+                f"The organism name is missing in the UniProt header {header!r}. "
+                "Add it with the 'OS=' tag."
+            )
         return ParsedHeader(fields["identifier"], header, fields)
 
 
@@ -232,9 +265,9 @@ class UniprotWriter:
         - `identifier`: UniProt accession number.
         - `entry_name`: UniProt entry name.
         - `protein_name`: Full protein name.
+        - `organism_name`: Written as `OS=...`.
 
     Optional `header_fields` keys (included in the header if present):
-        - `organism_name`: Written as `OS=...`.
         - `organism_identifier`: Written as `OX=...`.
         - `gene_name`: Written as `GN=...`.
         - `protein_existence`: Written as `PE=...`.
@@ -242,20 +275,8 @@ class UniprotWriter:
     """
 
     required_fields: frozenset[str] = frozenset(
-        {"db", "identifier", "entry_name", "protein_name"}
+        {"db", "identifier", "entry_name", "protein_name", "organism_name"}
     )
-
-    field_names = {
-        "db": "db",
-        "id": "identifier",
-        "entry": "entry_name",
-        "name": "protein_name",
-        "OS": "organism_name",
-        "OX": "organism_identifier",
-        "GN": "gene_name",
-        "PE": "protein_existence",
-        "SV": "sequence_version",
-    }
 
     @classmethod
     def write(cls, parsed_header: AbstractParsedHeader) -> str:
@@ -272,16 +293,7 @@ class UniprotWriter:
                 f"UniprotWriter is missing the following required header fields: "
                 f"{sorted(missing)}. See UniprotWriter.required_fields."
             )
-        header_entries = [
-            f"{fields['db']}|{fields['identifier']}|{fields['entry_name']}",
-            f"{fields['protein_name']}",
-        ]
-        for key in ["OS", "OX", "GN", "PE", "SV"]:
-            field_name = cls.field_names[key]
-            if field_name not in fields:
-                continue
-            header_entries.append(f"{key}={fields[field_name]}")
-        return " ".join(header_entries)
+        return _join_uniprot_fields(fields)
 
 
 class UniprotLikeParser:
@@ -290,6 +302,11 @@ class UniprotLikeParser:
     Parses headers that follow a relaxed UniProt-like format and stores all fields as
     strings. The first whitespace-separated token must be `db|identifier|entry_name`;
     the remainder of the description is parsed on a best-effort basis.
+
+    The value of a tag ends at the next tag. Unknown tags and tags with an invalid
+    value, for example `OX=abc`, are not stored in `header_fields`. If a tag is
+    repeated, the first valid value is used. The complete text remains available in
+    `header`.
 
     The following `header_fields` keys are always present after parsing:
         - `db`: Source database identifier.
@@ -305,60 +322,22 @@ class UniprotLikeParser:
         - `sequence_version`: Sequence version (SV field).
     """
 
-    field_pattern = re.compile(
-        r"(?:(\s+OS=(?P<OS>[^=]+))|"
-        r"(\s+OX=(?P<OX>\d+))|"
-        r"(\s+GN=(?P<GN>\S+))|"
-        r"(\s+PE=(?P<PE>\d))|"
-        r"(\s+SV=(?P<SV>\d+)))*\s*$"
-    )
-
-    tag_names = {
-        "OS": "organism_name",
-        "OX": "organism_identifier",
-        "GN": "gene_name",
-        "PE": "protein_existence",
-        "SV": "sequence_version",
-    }
+    tag_names = dict(_TAG_FIELD_NAMES)
 
     @classmethod
     def parse(cls, header: str) -> ParsedHeader:
         """Parse a FASTA header string into a ParsedHeader object.
 
         Raises:
-            ValueError: If the header could not be parsed.
+            ValueError: If the header does not start with `db|identifier|entry_name`.
         """
-        split_header = header.split(maxsplit=1)
-        try:
-            db, _id, entry = split_header[0].split("|")
-        except ValueError:
-            raise ValueError(
-                f"Header does not match the minimal UniProt like pattern: {header}"
-            ) from None
-        fields = {"db": db, "identifier": _id, "entry_name": entry}
-
-        if len(split_header) == 1:
-            return ParsedHeader(fields["identifier"], header, fields)
-
-        description = split_header[1]
-        tag_positions = [description.find(f"{tag}=") for tag in cls.tag_names]
-        matched_start = sorted([num for num in tag_positions if num >= 0])
-        matched_end = matched_start[1:] + [len(description)]
-
-        if not matched_start:  # Description contains only the protein name
-            fields["protein_name"] = description
-        elif matched_start[0] != 0:  # Description contains protein name and tag fields
-            fields["protein_name"] = description[: matched_start[0]].rstrip()
-
-        if matched_start:  # Header contains tag fields
-            for start, end in zip(matched_start, matched_end, strict=True):
-                matched_field = description[start:end].rstrip().split("=", maxsplit=1)
-                fields[matched_field[0]] = matched_field[1]
-
-        for old_tag, new_tag in cls.tag_names.items():
-            if old_tag in fields:
-                fields[new_tag] = fields.pop(old_tag)
-
+        fields, tags = _split_uniprot_header(header)
+        for tag, value in tags:
+            if tag not in _TAG_FIELD_NAMES or _TAG_FIELD_NAMES[tag] in fields:
+                continue
+            value = value.lstrip()
+            if _TAG_VALUE_PATTERNS[tag].fullmatch(value) is not None:
+                fields[_TAG_FIELD_NAMES[tag]] = value
         return ParsedHeader(fields["identifier"], header, fields)
 
 
@@ -385,14 +364,6 @@ class UniprotLikeWriter:
 
     required_fields: frozenset[str] = frozenset({"db", "identifier", "entry_name"})
 
-    tag_names = {
-        "OS": "organism_name",
-        "OX": "organism_identifier",
-        "GN": "gene_name",
-        "PE": "protein_existence",
-        "SV": "sequence_version",
-    }
-
     @classmethod
     def write(cls, parsed_header: AbstractParsedHeader) -> str:
         """Write a FASTA header string from a ParsedHeader object.
@@ -409,18 +380,7 @@ class UniprotLikeWriter:
                 f"UniprotLikeWriter is missing the following required header fields: "
                 f"{sorted(missing)}. See UniprotLikeWriter.required_fields."
             )
-        header_entries = [
-            f"{fields['db']}|{fields['identifier']}|{fields['entry_name']}",
-        ]
-        if "protein_name" in fields:
-            header_entries.append(f"{fields['protein_name']}")
-
-        for key in ["OS", "OX", "GN", "PE", "SV"]:
-            field_name = cls.tag_names[key]
-            if field_name not in fields:
-                continue
-            header_entries.append(f"{key}={fields[field_name]}")
-        return " ".join(header_entries)
+        return _join_uniprot_fields(fields)
 
 
 _PARSER_REGISTRY: dict[str, type[AbstractHeaderParser]] = {
@@ -608,3 +568,43 @@ def _reset_registries():
     for name in list(_WRITER_REGISTRY):
         if name not in _BUILTIN_WRITERS:
             del _WRITER_REGISTRY[name]
+
+
+def _split_uniprot_header(header: str) -> tuple[dict[str, str], list[tuple[str, str]]]:
+    """Split a UniProt-like header into its leading fields and its tags.
+
+    Returns:
+        The fields `db`, `identifier`, `entry_name` and, if present, `protein_name`,
+        and a list of all tags with their unchecked values in the order of the header.
+
+    Raises:
+        ValueError: If the header does not start with `db|identifier|entry_name`, or if
+            one of these three fields is empty.
+    """
+    first_word, *description = header.split(maxsplit=1) or [""]
+    id_fields = first_word.split("|")
+    if len(id_fields) != 3 or not all(id_fields):
+        raise ValueError(
+            f"The header {header!r} does not start with 'db|identifier|entry_name'. "
+            "All three fields are required and must not be empty."
+        )
+    fields = dict(zip(("db", "identifier", "entry_name"), id_fields, strict=True))
+    if not description:
+        return fields, []
+
+    protein_name, *tag_parts = _TAG_PATTERN.split(description[0])
+    if protein_name:
+        fields["protein_name"] = protein_name.rstrip()
+    values = [value.rstrip() for value in tag_parts[1::2]]
+    return fields, list(zip(tag_parts[::2], values, strict=True))
+
+
+def _join_uniprot_fields(fields: dict[str, str]) -> str:
+    """Join header fields to a UniProt-like header, without absent optional fields."""
+    header_entries = [f"{fields['db']}|{fields['identifier']}|{fields['entry_name']}"]
+    if "protein_name" in fields:
+        header_entries.append(fields["protein_name"])
+    for tag, field_name in _TAG_FIELD_NAMES.items():
+        if field_name in fields:
+            header_entries.append(f"{tag}={fields[field_name]}")
+    return " ".join(header_entries)

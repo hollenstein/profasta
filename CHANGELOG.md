@@ -23,6 +23,13 @@
 - `ProteinDatabase.add_fasta()` with `overwrite=True` now logs one summary warning per file instead of one warning per overwritten entry.
 - The error for a FASTA header that cannot be parsed now includes the file name and the position of the entry in the file.
 - The `default` header parser now raises a `ValueError` for empty or whitespace-only headers instead of an `IndexError`, so that `ProteinDatabase.add_fasta()` with `skip_invalid=True` skips these entries.
+- The `uniprot` and `uniprot_like` header parsers now share the same rules for reading tags such as `OS=` and `GN=`:
+  - The `uniprot` parser reads gene names that contain spaces, for example `GN=ORF 1`, and organism names that contain `=`, for example `OS=Aeropyrum camini SY1 = JCM 12091`. Previously, it added these tags to the protein name.
+  - Only two uppercase letters followed by `=` at the start of a word are read as a tag. Previously, the `uniprot_like` parser also found tags inside of words.
+  - Headers with an empty database, identifier or entry name, and empty headers, raise a `ValueError`.
+- The `uniprot` header parser now raises a `ValueError` for headers without a protein name or without `OS=`, and for headers with unknown, repeated or invalid tags. Previously, it added the unrecognized text to the protein name. `OX=`, `GN=`, `PE=` and `SV=` remain optional. Use the `uniprot_like` parser for incomplete headers.
+- The `uniprot` header writer now requires the `organism_name` field.
+- The `uniprot_like` header parser no longer stores invalid tag values, for example `OX=abc`, and unknown tags no longer become part of the previous value.
 
 ### Chores
 - Pinned the dev tools (pytest, pytest-cov, ruff, pyrefly) in a uv dependency group, replacing the `tests` and `dev` extras.
