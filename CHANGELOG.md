@@ -1,7 +1,5 @@
 # Changelog
 
----
-
 ## [Unreleased]
 
 ### Changed
@@ -37,8 +35,7 @@
 - CI now tests on Linux, Windows and macOS, and on Python 3.15.
 - Switched the build system from hatchling to uv_build and moved the package to a `src/` layout. The version is now declared only in `pyproject.toml`; `profasta.__version__` reads it from the installed package metadata.
 
-## Version [0.1.1]
-Released: 2026-03-21
+## [0.1.1] - 2026-03-21
 
 ### Added
 - `ProteinDatabase.write_fasta()` now automatically creates missing parent directories.
@@ -54,11 +51,8 @@ Released: 2026-03-21
 - UTF-8 encoding is now enforced for all file I/O for cross-platform consistency.
 - Remaining unintended public exposure of the `_db` attribute removed from `ProteinDatabase`.
 
----
+## [0.1.0] - 2026-03-20
 
-## Version [0.1.0]
-Released: 2026-03-20
- 
 ### Added
 - `ProteinDatabase` now implements dict-like interface with `__len__`, `__bool__`, and `__repr__` methods.
 - `ProteinDatabase.filter()` method for condition-based entry selection.
@@ -87,10 +81,7 @@ Released: 2026-03-20
 - Switched CI to uv for faster installs; added linting with ruff.
 - Removed nox for local testing.
 
----
-
-## Version [0.0.5]
-Released: 2024-04-19
+## [0.0.5] - 2024-04-19
 
 ### Added
 - Add otpion to `db.ProteinDatabase.add_fasta` that allows skipping entries which headers could not be parsed, instead of raising a `ValueError`. (Suggested by @xeniorn)
