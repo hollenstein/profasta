@@ -36,7 +36,7 @@ class TestProteinDatabase:
             file.write("\n".join(fasta_entries))
 
         protein_db = profasta.db.ProteinDatabase()
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"entry 2 in 'test\.fasta'"):
             protein_db.add_fasta(fasta_path, header_parser="uniprot_like")
 
     def test_add_fasta_adds_valid_entries_when_skip_invalid_is_true(self, tmp_path):
@@ -96,3 +96,44 @@ class TestProteinDatabase:
         path.write_bytes(content)
         with pytest.raises(ValueError, match=rf"wrong\.fasta.*{problem}"):
             profasta.db.ProteinDatabase().add_fasta(path, header_parser="default", skip_invalid=True)
+
+    @pytest.mark.parametrize(
+        "new_content, duplicate",
+        [
+            (">id_02\nMA\n>id_02\nMC\n", "id_02"),
+            (">id_03\nMA\n>id_01\nMC\n", "id_01"),
+            ("".join(f">new_{i}\nMA\n" for i in range(12)) * 2, "and 2 more"),
+        ],
+    )
+    def test_add_fasta_with_duplicate_identifier_names_it_and_leaves_database_unchanged(
+        self, tmp_path, new_content, duplicate
+    ):
+        path, new_path = tmp_path / "a.fasta", tmp_path / "b.fasta"
+        path.write_text(">id_01\nMKKK\n")
+        new_path.write_text(new_content)
+        db = profasta.db.ProteinDatabase.from_fasta(path, header_parser="default")
+
+        with pytest.raises(KeyError, match=duplicate):
+            db.add_fasta(new_path, header_parser="default")
+        assert list(db) == ["id_01"] and db["id_01"].sequence == "MKKK"
+        assert db.added_fasta_files == ["a.fasta"]
+        assert db.skipped_fasta_entries == {"a.fasta": []}
+
+    def test_add_fasta_keeps_skipped_headers_of_files_with_the_same_name(self, tmp_path):
+        paths = [tmp_path / "a" / "test.fasta", tmp_path / "b" / "test.fasta"]
+        for i, path in enumerate(paths):
+            path.parent.mkdir()
+            path.write_text(f">invalid_{i}\nMKKK\n")
+        db = profasta.db.ProteinDatabase.from_fasta(*paths, header_parser="uniprot_like", skip_invalid=True)
+        assert db.skipped_fasta_entries == {"test.fasta": ["invalid_0", "invalid_1"]}
+
+    def test_add_fasta_with_overwrite_keeps_last_entry_and_logs_one_warning(self, tmp_path, caplog):
+        path = tmp_path / "test.fasta"
+        path.write_text(">id_01\nMB\n>id_01\nMA\n>id_02\nMC\n>id_02\nMD\n")
+        db = profasta.db.ProteinDatabase()
+        db.add_entry(profasta.db.DatabaseEntry("id_01", "id_01", "MKKK", {}))
+
+        db.add_fasta(path, header_parser="default", overwrite=True)
+        assert {identifier: entry.sequence for identifier, entry in db.items()} == {"id_01": "MA", "id_02": "MD"}
+        assert len(caplog.records) == 1
+        assert "2 identifier(s)" in caplog.text

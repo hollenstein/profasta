@@ -18,6 +18,10 @@
 - FASTA files are now written with LF line endings on all platforms, including Windows.
 - `io.parse_fasta()` no longer loses the first entry of files that start with a UTF-8 byte order mark (BOM), and no longer leaves carriage returns in sequences when the line endings have not been converted.
 - `io.parse_fasta()` now raises a `ValueError` for input that contains text but no FASTA entries, instead of silently returning nothing. `ProteinDatabase.add_fasta()` names the file in this error, and also when a file is not UTF-8 encoded.
+- `ProteinDatabase.add_fasta()` no longer adds part of the entries when an identifier occurs more than once in the file. The `KeyError` for duplicate identifiers now names them.
+- `ProteinDatabase.skipped_fasta_entries` now keeps the skipped headers of all files when several added files have the same name.
+- `ProteinDatabase.add_fasta()` with `overwrite=True` now logs one summary warning per file instead of one warning per overwritten entry.
+- The error for a FASTA header that cannot be parsed now includes the file name and the position of the entry in the file.
 
 ### Chores
 - Pinned the dev tools (pytest, pytest-cov, ruff, pyrefly) in a uv dependency group, replacing the `tests` and `dev` extras.

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import pathlib
+from collections import Counter
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from os import PathLike
@@ -68,7 +69,7 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
             database.
         skipped_fasta_entries: Dictionary mapping added FASTA names to lists of FASTA
             entry headers that could not be parsed by the header parser, and thus were
-            not added to the database.
+            not added to the database. Files with the same name share one list.
     """
 
     added_fasta_files: list[str]
@@ -98,8 +99,10 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
             header_parser: The name of the parser to use for parsing the FASTA headers.
                 The parser must be registered in the global parser registry.
             overwrite: If True, overwrite existing entries with duplicate identifiers.
-                If False and any entry from the file has an identifier already present
-                in the database, a KeyError is raised before any entries are added.
+                If an identifier occurs more than once in a file, the last entry is
+                kept. If False, a KeyError is raised before any entries of the file are
+                added, if an identifier is already present in the database or occurs
+                more than once in the file.
             skip_invalid: If True, entries with a non-parsable header are skipped. If
                 False, a ValueError is raised when an entry is encountered which header
                 could not be parsed by the header_parser. Headers of skipped entries are
@@ -110,7 +113,7 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
 
         Raises:
             KeyError: If `overwrite` is `False` and a duplicate identifier is found
-                across the imported files.
+                within a file or across the imported files.
             ValueError: If `skip_invalid` is `False` and a FASTA header cannot be parsed
                 by `header_parser`.
             ValueError: If the file is not UTF-8 encoded, or if it contains text but no
@@ -143,8 +146,10 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
             fasta_name: Optional name for the FASTA file. If not provided, the filename
                 will be used instead.
             overwrite: If True, overwrite existing entries with duplicate identifiers.
-                If False and any entry from the file has an identifier already present
-                in the database, a KeyError is raised before any entries are added.
+                If an identifier occurs more than once in a file, the last entry is
+                kept. If False, a KeyError is raised before any entries of the file are
+                added, if an identifier is already present in the database or occurs
+                more than once in the file.
             skip_invalid: If True, entries with a non-parsable header are skipped. If
                 False, a ValueError is raised when an entry is encountered which header
                 could not be parsed by the header_parser. Headers of skipped entries are
@@ -152,7 +157,7 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
 
         Raises:
             KeyError: If `overwrite` is `False` and a duplicate identifier is found
-                across the imported files.
+                within a file or across the imported files.
             ValueError: If `skip_invalid` is `False` and a FASTA header cannot be parsed
                 by `header_parser`.
             ValueError: If the file is not UTF-8 encoded, or if it contains text but no
@@ -163,7 +168,7 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
         parsed_protein_entries: list[DatabaseEntry] = []
         skipped_entry_headers: list[str] = []
 
-        for fasta_record in _read_fasta_records(path):
+        for record_index, fasta_record in enumerate(_read_fasta_records(path), start=1):
             try:
                 parsed_header = parser.parse(fasta_record.header)
             except ValueError as error:
@@ -172,8 +177,9 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
                     continue
                 else:
                     raise ValueError(
-                        f"FASTA header could not be parsed with the "
-                        f"'{header_parser}' parser: '{fasta_record.header}'"
+                        f"FASTA header of entry {record_index} in '{fasta_name}' could "
+                        f"not be parsed with the '{header_parser}' parser: "
+                        f"'{fasta_record.header}'"
                     ) from error
             protein_entry = DatabaseEntry(
                 parsed_header.identifier,
@@ -184,27 +190,51 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
             parsed_protein_entries.append(protein_entry)
 
         if not overwrite:
-            duplicates = [
-                e.identifier for e in parsed_protein_entries if e.identifier in self._db
-            ]
-            if duplicates:
+            counts = Counter(entry.identifier for entry in parsed_protein_entries)
+            present = [identifier for identifier in counts if identifier in self._db]
+            repeated = [identifier for identifier, n in counts.items() if n > 1]
+            problems = []
+            if present:
+                problems.append(
+                    f"{len(present)} identifier(s) are already present in the "
+                    f"database: {_summarize_identifiers(present)}."
+                )
+            if repeated:
+                problems.append(
+                    f"{len(repeated)} identifier(s) occur more than once in the file: "
+                    f"{_summarize_identifiers(repeated)}."
+                )
+            if problems:
                 raise KeyError(
-                    f"{len(duplicates)} identifier(s) from '{fasta_name}' are already "
-                    f"present in the database. No entries were added."
+                    f"No entries were added from '{fasta_name}'. {' '.join(problems)} "
+                    f"Use overwrite=True to keep only the last entry for each "
+                    f"identifier."
                 )
 
         self.added_fasta_files.append(fasta_name)
-        self.skipped_fasta_entries[fasta_name] = skipped_entry_headers
+        self.skipped_fasta_entries.setdefault(fasta_name, []).extend(
+            skipped_entry_headers
+        )
+        overwritten: dict[str, None] = {}  # Ordered and without repeated identifiers
         for protein_entry in parsed_protein_entries:
-            self.add_entry(protein_entry, overwrite)
+            if protein_entry.identifier in self._db:
+                overwritten[protein_entry.identifier] = None
+            # add_entry() would log a separate warning for each overwritten entry.
+            self._db[protein_entry.identifier] = protein_entry
 
+        if overwritten:
+            logger.warning(
+                f"Overwrote the entries of {len(overwritten)} identifier(s) in a "
+                f"ProteinDatabase while adding '{fasta_name}': "
+                f"{_summarize_identifiers(list(overwritten))}."
+            )
         if skipped_entry_headers:
             num_skipped = len(skipped_entry_headers)
             num_total = num_skipped + len(parsed_protein_entries)
             logger.warning(
                 f"Skipped {num_skipped}/{num_total} entries while adding "
                 f"'{fasta_name}' to a ProteinDatabase because their headers could not "
-                f"be parsed:"
+                f"be parsed."
             )
 
     def add_entry(self, protein_entry: AbstractDatabaseEntry, overwrite: bool = False):
@@ -331,3 +361,11 @@ def _read_fasta_records(path: PathLike) -> list[profasta.io.FastaRecord]:
         ) from error
     except ValueError as error:
         raise ValueError(f"Could not read '{path}': {error}") from error
+
+
+def _summarize_identifiers(identifiers: list[str], max_shown: int = 10) -> str:
+    """Join identifiers for a message and shorten the list if it is long."""
+    summary = ", ".join(f"'{identifier}'" for identifier in identifiers[:max_shown])
+    if len(identifiers) > max_shown:
+        summary += f" and {len(identifiers) - max_shown} more"
+    return summary
