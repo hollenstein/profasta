@@ -13,14 +13,17 @@
 - (!) Dropped Python 3.11 support; profasta now requires Python 3.12 or later.
 - (!) `io.parse_fasta()` now raises a `ValueError` when non-blank text other than `;` comment lines appears before the first `>` header, instead of silently ignoring it.
 - `ProteinDatabase.from_fasta()` and `ProteinDatabase.add_fasta()` now default to `header_parser="uniprot_like"`. When parsing a header fails, the `ValueError` includes the parser's reason and, for `uniprot_like`, suggests `header_parser="default"` for non-UniProt headers.
-- Removed the class attributes `UniprotParser.header_pattern`, `UniprotParser.field_names`, `UniprotWriter.field_names`, `UniprotLikeParser.field_pattern`, and `UniprotLikeWriter.tag_names`. (`UniprotLikeParser.tag_names` is kept.)
+- (!) `io.write_fasta()` no longer adds a missing newline before the first entry when given an open file object. Make sure that existing content ends with a newline, or pass the path with `append=True`.
+- (!) The `uniprot` header parser now raises a `ValueError` for headers without a protein name or without `OS=`, and for headers with unknown, repeated or invalid tags. Previously, unknown and invalid tags were added to the protein name, headers without `OS=` were accepted, and repeated tags used the last value. `OX=`, `GN=`, `PE=` and `SV=` remain optional. Use the `uniprot_like` parser for incomplete headers.
+- (!) The `uniprot` header writer now requires the `organism_name` field.
+- (!) Removed the class attributes `UniprotParser.header_pattern`, `UniprotParser.field_names`, `UniprotWriter.field_names`, `UniprotLikeParser.field_pattern`, and `UniprotLikeWriter.tag_names`. (`UniprotLikeParser.tag_names` is kept.)
 
 ### Fixed
 - Added the missing return type annotation of `DecoyWriter.with_tag()`.
 - Corrected path type annotations in `db.py` and `decoy.py` to `str | os.PathLike[str]`, added missing return annotations, and annotated `ProteinDatabase.from_fasta()` to return `Self`.
 - `ProteinDatabase.from_fasta()` now raises a `TypeError` pointing to `from_fasta(*paths)` when given a non-path argument such as a list or generator of paths.
 - An invalid `line_width` (0 or below -1) now raises a clear `ValueError` before the output file is opened. Previously, 0 emptied an existing file, and values below -1 wrote entries without their sequences.
-- `io.write_fasta()` no longer overwrites the last character when it is called repeatedly on a file opened for writing or appending. When appending to a path, it ensures the new entries start on a new line; for an open file object, it no longer seeks or modifies existing content.
+- `io.write_fasta()` no longer overwrites the last character when it is called repeatedly on a file opened for writing. When appending to a path, it ensures the new entries start on a new line; for an open file object, it no longer seeks or modifies existing content.
 - FASTA files written by path now use LF line endings on all platforms, including Windows; for an open file object, line endings depend on how it was opened.
 - `io.parse_fasta()` now removes all whitespace (such as tabs) from sequences before stripping trailing `*` characters.
 - `io.parse_fasta()` no longer loses the first entry of files that start with a UTF-8 byte order mark (BOM), and no longer leaves carriage returns in sequences when the line endings have not been converted.
@@ -34,13 +37,11 @@
   - The `uniprot` parser reads gene names that contain spaces, for example `GN=ORF 1`, and organism names that contain `=`, for example `OS=Aeropyrum camini SY1 = JCM 12091`. Previously, it added these tags to the protein name.
   - Only two uppercase letters followed by `=` at the start of a word are read as a tag. Previously, the `uniprot_like` parser also found tags inside of words.
   - Headers with an empty database, identifier or entry name, and empty headers, raise a `ValueError`.
-- The `uniprot` header parser now raises a `ValueError` for headers without a protein name or without `OS=`, and for headers with unknown, repeated or invalid tags. Previously, it added the unrecognized text to the protein name. `OX=`, `GN=`, `PE=` and `SV=` remain optional. Use the `uniprot_like` parser for incomplete headers.
-- The `uniprot` header writer now requires the `organism_name` field.
 - The `uniprot_like` header parser no longer stores invalid tag values, for example `OX=abc`, and unknown tags no longer become part of the previous value.
 
 ### Chores
 - Pinned the dev tools (pytest, pytest-cov, ruff, pyrefly) in a uv dependency group, replacing the `tests` and `dev` extras.
-- Added ruff formatting and linting, and pyrefly type checking, to the CI workflow.
+- Added a ruff format check and pyrefly type checking to the CI workflow.
 - CI now tests on Linux, Windows and macOS, and on Python 3.15.
 - Switched the build system from hatchling to uv_build and moved the package to a `src/` layout. The version is now declared only in `pyproject.toml`; `profasta.__version__` reads it from the installed package metadata.
 - Added a GitHub Actions release workflow for `vX.Y.Z` tags using PyPI trusted publishing.
