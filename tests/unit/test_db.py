@@ -1,6 +1,35 @@
 import pytest
 
 import profasta.db
+import profasta.io
+import profasta.parser
+
+
+class _ClassParser:
+    @classmethod
+    def parse(cls, header: str) -> profasta.parser.ParsedHeader:
+        return profasta.parser.ParsedHeader(f"cls_{header}", header)
+
+
+class _InstanceParser:
+    def __init__(self, prefix: str) -> None:
+        self.prefix = prefix
+
+    def parse(self, header: str) -> profasta.parser.ParsedHeader:
+        return profasta.parser.ParsedHeader(f"{self.prefix}{header}", header)
+
+
+class _FailingParser:
+    def parse(self, header: str) -> profasta.parser.ParsedHeader:
+        raise ValueError("bad header")
+
+
+class _InstanceWriter:
+    def __init__(self, prefix: str) -> None:
+        self.prefix = prefix
+
+    def write(self, parsed_header: profasta.parser.AbstractParsedHeader) -> str:
+        return f"{self.prefix}{parsed_header.header}"
 
 
 class TestProteinDatabase:
@@ -140,3 +169,67 @@ class TestProteinDatabase:
         assert {identifier: entry.sequence for identifier, entry in db.items()} == {"id_01": "MA", "id_02": "MD"}
         assert len(caplog.records) == 1
         assert "2 identifier(s)" in caplog.text
+
+    @pytest.mark.parametrize(
+        "header_parser, expected_id",
+        [
+            (_ClassParser, "cls_P1"),
+            (_InstanceParser("inst_"), "inst_P1"),
+        ],
+    )
+    def test_from_fasta_and_add_fasta_accept_parser_objects(self, tmp_path, header_parser, expected_id):
+        path = tmp_path / "test.fasta"
+        path.write_text(">P1\nMKKK\n", encoding="utf-8")
+
+        db_from = profasta.db.ProteinDatabase.from_fasta(path, header_parser=header_parser)
+        db_add = profasta.db.ProteinDatabase()
+        db_add.add_fasta(path, header_parser=header_parser)
+
+        assert list(db_from) == [expected_id]
+        assert list(db_add) == [expected_id]
+
+    def test_add_fasta_parse_error_names_parser_by_class_name(self, tmp_path):
+        path = tmp_path / "test.fasta"
+        path.write_text(">P1\nMKKK\n", encoding="utf-8")
+
+        with pytest.raises(ValueError, match=r"'_FailingParser' parser") as exc_info:
+            profasta.db.ProteinDatabase().add_fasta(path, header_parser=_FailingParser())
+        assert "object at" not in str(exc_info.value)
+
+    @pytest.mark.parametrize(
+        "header_writer, expected_header",
+        [
+            (profasta.parser.DecoyWriter.with_tag("decoy_"), "decoy_P1"),
+            (_InstanceWriter("w_"), "w_P1"),
+        ],
+    )
+    def test_write_fasta_accepts_writer_objects(self, tmp_path, header_writer, expected_header):
+        out_path = tmp_path / "out.fasta"
+        db = profasta.db.ProteinDatabase()
+        db.add_entry(profasta.db.DatabaseEntry("P1", "P1", "MKKK", {}))
+
+        db.write_fasta(out_path, header_writer=header_writer)
+        records = list(profasta.io.parse_fasta(out_path))
+        assert [record.header for record in records] == [expected_header]
+
+    @pytest.mark.parametrize(
+        "invalid_parser",
+        [lambda header: profasta.parser.ParsedHeader(header, header), 123, _InstanceParser],
+    )
+    def test_from_fasta_and_add_fasta_raise_type_error_for_invalid_parser(self, tmp_path, invalid_parser):
+        path = tmp_path / "test.fasta"
+        path.write_text(">P1\nMKKK\n", encoding="utf-8")
+
+        with pytest.raises(TypeError, match="Invalid header_parser"):
+            profasta.db.ProteinDatabase.from_fasta(path, header_parser=invalid_parser)
+        with pytest.raises(TypeError, match="Invalid header_parser"):
+            profasta.db.ProteinDatabase().add_fasta(path, header_parser=invalid_parser)
+
+    @pytest.mark.parametrize("invalid_writer", [lambda entry: entry.header, 123, _InstanceWriter])
+    def test_write_fasta_raises_type_error_for_invalid_writer(self, tmp_path, invalid_writer):
+        out_path = tmp_path / "out.fasta"
+        db = profasta.db.ProteinDatabase()
+        db.add_entry(profasta.db.DatabaseEntry("P1", "P1", "MKKK", {}))
+
+        with pytest.raises(TypeError, match="Invalid header_writer"):
+            db.write_fasta(out_path, header_writer=invalid_writer)

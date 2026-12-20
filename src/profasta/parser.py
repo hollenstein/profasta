@@ -4,8 +4,9 @@ This module provides classes for parsing the headers of FASTA records into a str
 format and writing the structured format back to a header string. The default FASTA
 header parsers and writers are registered in a global registry, which can be accessed
 via the `get_parser` and `get_writer` functions and the name of the parser or writer.
-New parsers and writers must be registered via the `register_parser` and
-`register_writer` functions before they become available in the other modules.
+New parsers and writers can be passed directly to `ProteinDatabase` methods as classes
+or instances, or registered via `register_parser` and `register_writer` to refer to
+them by name.
 
 Classes:
     AbstractParsedHeader (Protocol): Interface for representing a parsed FASTA header.
@@ -163,9 +164,9 @@ class DecoyWriter:
         # Default usage ("rev_")
         profasta.parser.DecoyWriter.write(parsed_header)
 
-        # Custom usage and registration of the custom writer in the writer registry
+        # Custom tag passed directly to ProteinDatabase.write_fasta()
         CustomDecoy = profasta.parser.DecoyWriter.with_tag("decoy_")
-        profasta.parser.register_writer("decoy", CustomDecoy)
+        db.write_fasta("decoys.fasta", header_writer=CustomDecoy)
     """
 
     decoy_tag: str = "rev_"

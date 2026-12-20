@@ -6,6 +6,7 @@
 - The package now ships a `py.typed` marker, so type checkers use its type hints.
 - `io.parse_fasta()` and `io.write_fasta()` now accept a file path (`str` or `os.PathLike`) in addition to an open file object, and `io.write_fasta()` accepts an `append` argument for paths.
 - Added `validation.find_sequence_issues()` and `validation.SequenceIssue` to report FASTA records with empty sequences or characters outside ASCII `A-Z`.
+- `ProteinDatabase.from_fasta()`, `ProteinDatabase.add_fasta()`, and `ProteinDatabase.write_fasta()` now accept a parser or writer class or instance directly in addition to a registered name.
 
 ### Changed
 - (!) Dropped Python 3.11 support; profasta now requires Python 3.12 or later.

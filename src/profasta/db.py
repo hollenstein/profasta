@@ -12,6 +12,7 @@ Classes:
 
 from __future__ import annotations
 
+import inspect
 import logging
 import pathlib
 from collections import Counter
@@ -24,7 +25,12 @@ from typing import (
 )
 
 import profasta.io
-from profasta.parser import get_parser, get_writer
+from profasta.parser import (
+    AbstractHeaderParser,
+    AbstractHeaderWriter,
+    get_parser,
+    get_writer,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -84,7 +90,7 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
     def from_fasta(
         cls,
         *paths: PathLike,
-        header_parser: str,
+        header_parser: str | AbstractHeaderParser | type[AbstractHeaderParser],
         overwrite: bool = False,
         skip_invalid: bool = False,
     ) -> ProteinDatabase:
@@ -96,8 +102,8 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
 
         Args:
             *paths: One or more paths to FASTA files to import.
-            header_parser: The name of the parser to use for parsing the FASTA headers.
-                The parser must be registered in the global parser registry.
+            header_parser: Registered parser name or a parser class or instance with a
+                `parse` method.
             overwrite: If True, overwrite existing entries with duplicate identifiers.
                 If an identifier occurs more than once in a file, the last entry is
                 kept. If False, a KeyError is raised before any entries of the file are
@@ -112,6 +118,10 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
             A `ProteinDatabase` with all entries from the supplied FASTA files.
 
         Raises:
+            TypeError: If `header_parser` is neither a `str` nor a class or instance
+                with a callable `parse` method.
+            KeyError: If `header_parser` is a `str` that is not registered in the
+                parser registry.
             KeyError: If `overwrite` is `False` and a duplicate identifier is found
                 within a file or across the imported files.
             ValueError: If `skip_invalid` is `False` and a FASTA header cannot be parsed
@@ -133,7 +143,7 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
     def add_fasta(
         self,
         path: PathLike,
-        header_parser: str,
+        header_parser: str | AbstractHeaderParser | type[AbstractHeaderParser],
         fasta_name: str | None = None,
         overwrite: bool = False,
         skip_invalid: bool = False,
@@ -142,8 +152,8 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
 
         Args:
             path: The path to the FASTA file.
-            header_parser: The name of the parser to use for parsing the FASTA headers.
-                The parser must be registered in the global parser registry.
+            header_parser: Registered parser name or a parser class or instance with a
+                `parse` method.
             fasta_name: Optional name for the FASTA file. If not provided, the filename
                 will be used instead.
             overwrite: If True, overwrite existing entries with duplicate identifiers.
@@ -157,6 +167,10 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
                 stored in the skipped_fasta_entries attribute.
 
         Raises:
+            TypeError: If `header_parser` is neither a `str` nor a class or instance
+                with a callable `parse` method.
+            KeyError: If `header_parser` is a `str` that is not registered in the
+                parser registry.
             KeyError: If `overwrite` is `False` and a duplicate identifier is found
                 within a file or across the imported files.
             ValueError: If `skip_invalid` is `False` and a FASTA header cannot be parsed
@@ -166,7 +180,7 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
                 of `skip_invalid`.
         """
         fasta_name = fasta_name if fasta_name is not None else pathlib.Path(path).name
-        parser = get_parser(header_parser)
+        parser, parser_name = _resolve_header_parser(header_parser)
         parsed_protein_entries: list[DatabaseEntry] = []
         skipped_entry_headers: list[str] = []
 
@@ -182,7 +196,7 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
                 else:
                     raise ValueError(
                         f"FASTA header of entry {record_index} in '{fasta_name}' could "
-                        f"not be parsed with the '{header_parser}' parser: "
+                        f"not be parsed with the '{parser_name}' parser: "
                         f"'{fasta_record.header}'"
                     ) from error
             protein_entry = DatabaseEntry(
@@ -288,7 +302,10 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
         self,
         path: PathLike,
         append: bool = False,
-        header_writer: str | None = None,
+        header_writer: str
+        | AbstractHeaderWriter
+        | type[AbstractHeaderWriter]
+        | None = None,
         line_width: int = 60,
     ):
         """Write all protein entries in the database to a FASTA file.
@@ -299,20 +316,23 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
             path: The path to write the FASTA file to.
             append: If False, the file is created or overwritten. If True, the entries
                 are appended to an existing file. The default value is False.
-            header_writer: The name of the writer to use for generating the FASTA header
-                strings from the database entries. If None, the original header strings
-                are written to the FASTA file.
+            header_writer: Registered writer name or a writer class or instance with a
+                `write` method. If None (default), writes the original header strings.
             line_width: The number of sequence characters per line, the default value is
                 60. If -1, the sequence is not split into multiple lines.
 
         Raises:
+            TypeError: If `header_writer` is neither None, a `str`, nor a class or
+                instance with a callable `write` method.
+            KeyError: If `header_writer` is a `str` that is not registered in the
+                writer registry.
             ValueError: If `line_width` is neither -1 nor a positive number.
         """
         fasta_records: list[profasta.io.AbstractFastaRecord] = []
         if header_writer is None:
             fasta_records = list(self._db.values())
         else:
-            writer = get_writer(header_writer)
+            writer = _resolve_header_writer(header_writer)
             for protein_entry in self._db.values():
                 header = writer.write(protein_entry)
                 fasta_records.append(
@@ -351,6 +371,59 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
             parts.append(f"skipped_entries={total_skipped}")
 
         return "ProteinDatabase(" + ", ".join(parts) + ")"
+
+
+def _resolve_header_parser(
+    header_parser: str | AbstractHeaderParser | type[AbstractHeaderParser],
+) -> tuple[AbstractHeaderParser | type[AbstractHeaderParser], str]:
+    """Return a parser object and a readable name for it."""
+    if isinstance(header_parser, str):
+        return get_parser(header_parser), header_parser
+    if isinstance(header_parser, type) and inspect.isfunction(
+        inspect.getattr_static(header_parser, "parse", None)
+    ):
+        raise TypeError(
+            f"Invalid header_parser {header_parser!r}. "
+            f"'{header_parser.__name__}.parse' is an instance method, not a "
+            f"classmethod. Pass an instance ({header_parser.__name__}()) or decorate "
+            f"'parse' with @classmethod."
+        )
+    if callable(getattr(header_parser, "parse", None)):
+        return header_parser, _format_object_name(header_parser)
+    raise TypeError(
+        f"Invalid header_parser {header_parser!r}. Expected a registered parser name "
+        f"or a class or instance with a 'parse' method (plain functions are not "
+        f"supported)."
+    )
+
+
+def _resolve_header_writer(
+    header_writer: str | AbstractHeaderWriter | type[AbstractHeaderWriter],
+) -> AbstractHeaderWriter | type[AbstractHeaderWriter]:
+    """Return a writer object from a registered name, class, or instance."""
+    if isinstance(header_writer, str):
+        return get_writer(header_writer)
+    if isinstance(header_writer, type) and inspect.isfunction(
+        inspect.getattr_static(header_writer, "write", None)
+    ):
+        raise TypeError(
+            f"Invalid header_writer {header_writer!r}. "
+            f"'{header_writer.__name__}.write' is an instance method, not a "
+            f"classmethod. Pass an instance ({header_writer.__name__}()) or decorate "
+            f"'write' with @classmethod."
+        )
+    if callable(getattr(header_writer, "write", None)):
+        return header_writer
+    raise TypeError(
+        f"Invalid header_writer {header_writer!r}. Expected None, a registered writer "
+        f"name, or a class or instance with a 'write' method (plain functions are not "
+        f"supported)."
+    )
+
+
+def _format_object_name(obj: object) -> str:
+    """Return the class name of a class or instance."""
+    return obj.__name__ if isinstance(obj, type) else type(obj).__name__
 
 
 def _summarize_identifiers(identifiers: list[str], max_shown: int = 10) -> str:
