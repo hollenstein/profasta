@@ -28,6 +28,7 @@ import profasta.io
 from profasta.parser import (
     AbstractHeaderParser,
     AbstractHeaderWriter,
+    UniprotLikeParser,
     get_parser,
     get_writer,
 )
@@ -90,7 +91,9 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
     def from_fasta(
         cls,
         *paths: PathLike,
-        header_parser: str | AbstractHeaderParser | type[AbstractHeaderParser],
+        header_parser: str
+        | AbstractHeaderParser
+        | type[AbstractHeaderParser] = "uniprot_like",
         overwrite: bool = False,
         skip_invalid: bool = False,
     ) -> ProteinDatabase:
@@ -103,7 +106,9 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
         Args:
             *paths: One or more paths to FASTA files to import.
             header_parser: Registered parser name or a parser class or instance with a
-                `parse` method.
+                `parse` method. Defaults to `'uniprot_like'`, which ignores unknown and
+                invalid tags. Use `'uniprot'` to check that headers follow the standard
+                UniProt format, or `'default'` for other headers.
             overwrite: If True, overwrite existing entries with duplicate identifiers.
                 If an identifier occurs more than once in a file, the last entry is
                 kept. If False, a KeyError is raised before any entries of the file are
@@ -143,7 +148,9 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
     def add_fasta(
         self,
         path: PathLike,
-        header_parser: str | AbstractHeaderParser | type[AbstractHeaderParser],
+        header_parser: str
+        | AbstractHeaderParser
+        | type[AbstractHeaderParser] = "uniprot_like",
         fasta_name: str | None = None,
         overwrite: bool = False,
         skip_invalid: bool = False,
@@ -153,7 +160,9 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
         Args:
             path: The path to the FASTA file.
             header_parser: Registered parser name or a parser class or instance with a
-                `parse` method.
+                `parse` method. Defaults to `'uniprot_like'`, which ignores unknown and
+                invalid tags. Use `'uniprot'` to check that headers follow the standard
+                UniProt format, or `'default'` for other headers.
             fasta_name: Optional name for the FASTA file. If not provided, the filename
                 will be used instead.
             overwrite: If True, overwrite existing entries with duplicate identifiers.
@@ -193,12 +202,18 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
                 if skip_invalid:
                     skipped_entry_headers.append(fasta_record.header)
                     continue
-                else:
-                    raise ValueError(
-                        f"FASTA header of entry {record_index} in '{fasta_name}' could "
-                        f"not be parsed with the '{parser_name}' parser: "
-                        f"'{fasta_record.header}'"
-                    ) from error
+                reason = f" {error}" if str(error) else ""
+                suggestion = (
+                    " For non-UniProt headers, use header_parser='default' or pass a "
+                    "custom parser."
+                    if parser is UniprotLikeParser
+                    else ""
+                )
+                raise ValueError(
+                    f"FASTA header of entry {record_index} in '{fasta_name}' could "
+                    f"not be parsed with the '{parser_name}' parser: "
+                    f"{fasta_record.header!r}.{reason}{suggestion}"
+                ) from error
             protein_entry = DatabaseEntry(
                 parsed_header.identifier,
                 parsed_header.header,
@@ -252,7 +267,7 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
             logger.warning(
                 f"Skipped {num_skipped}/{num_total} entries while adding "
                 f"'{fasta_name}' to a ProteinDatabase because their headers could not "
-                f"be parsed."
+                f"be parsed with the '{parser_name}' parser."
             )
 
     def add_entry(self, protein_entry: AbstractDatabaseEntry, overwrite: bool = False):

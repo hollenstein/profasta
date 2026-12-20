@@ -11,6 +11,7 @@
 ### Changed
 - (!) Dropped Python 3.11 support; profasta now requires Python 3.12 or later.
 - (!) `io.parse_fasta()` now raises a `ValueError` when non-blank text other than `;` comment lines appears before the first `>` header, instead of silently ignoring it.
+- `ProteinDatabase.from_fasta()` and `ProteinDatabase.add_fasta()` now default to `header_parser="uniprot_like"`. When parsing a header fails, the `ValueError` includes the parser's reason and, for `uniprot_like`, suggests `header_parser="default"` for non-UniProt headers.
 - Removed the class attributes `UniprotParser.header_pattern`, `UniprotParser.field_names`, `UniprotWriter.field_names`, `UniprotLikeParser.field_pattern`, and `UniprotLikeWriter.tag_names`. (`UniprotLikeParser.tag_names` is kept.)
 
 ### Fixed

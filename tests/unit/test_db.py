@@ -194,7 +194,31 @@ class TestProteinDatabase:
 
         with pytest.raises(ValueError, match=r"'_FailingParser' parser") as exc_info:
             profasta.db.ProteinDatabase().add_fasta(path, header_parser=_FailingParser())
-        assert "object at" not in str(exc_info.value)
+        message = str(exc_info.value)
+        assert "object at" not in message
+        assert "bad header" in message
+        assert "header_parser='default'" not in message
+
+    def test_from_fasta_and_add_fasta_default_to_uniprot_like_parser(self, tmp_path):
+        path = tmp_path / "test.fasta"
+        path.write_text(">sp|P12345|INS_HUMAN Insulin OS=Homo sapiens\nMKKK\n", encoding="utf-8")
+
+        db_from = profasta.db.ProteinDatabase.from_fasta(path)
+        db_add = profasta.db.ProteinDatabase()
+        db_add.add_fasta(path)
+
+        assert db_from["P12345"].header_fields["organism_name"] == "Homo sapiens"
+        assert db_add["P12345"].header_fields["organism_name"] == "Homo sapiens"
+
+    def test_add_fasta_default_parser_error_includes_reason_and_suggestion(self, tmp_path):
+        path = tmp_path / "test.fasta"
+        path.write_text(">P12345 my protein\nMKKK\n", encoding="utf-8")
+
+        with pytest.raises(ValueError) as exc_info:
+            profasta.db.ProteinDatabase().add_fasta(path)
+        message = str(exc_info.value)
+        assert "db|identifier|entry_name" in message
+        assert "header_parser='default'" in message
 
     @pytest.mark.parametrize(
         "header_writer, expected_header",
