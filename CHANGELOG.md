@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.2.0] - 2026-12-20
 
 ### Added
 - The package now ships a `py.typed` marker, so type checkers use its type hints.
