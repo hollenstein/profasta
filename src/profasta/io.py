@@ -7,10 +7,12 @@ Classes:
     FastaRecord: Representation of a protein record in a FASTA file.
 
 Functions:
-    parse_fasta: Parse a FASTA file object and yield FastaRecords.
-    write_fasta: Write a list of FastaRecords to a file object.
-    write_fasta_file: Write a list of FastaRecords to a file path.
+    parse_fasta: Parse a FASTA file or path and yield FastaRecords.
+    write_fasta: Write FastaRecords to a file object or file path.
+    make_record_string: Create a FASTA string from a header and a sequence.
 """
+
+from __future__ import annotations
 
 import os
 import pathlib
@@ -44,102 +46,99 @@ class FastaRecord:
     sequence: str
 
 
-def parse_fasta(file_object: IO[str]) -> Generator[FastaRecord, None, None]:
-    """Parse a FASTA file object and yield FastaRecords.
+def parse_fasta(
+    file_object: IO[str] | str | os.PathLike[str],
+) -> Generator[FastaRecord, None, None]:
+    """Parse a FASTA file or file path and yield `FastaRecord` objects.
 
-    Lines starting with ">" are header lines, all others are sequence lines.
-    Each header line is followed by one or multiple sequence lines. Multiple sequence
-    lines are joined by removing new line characters into one single sequence string.
-    Sequence strings are converted to uppercase and spaces and trailing "*" characters
-    are removed. A leading UTF-8 byte order mark (BOM) is ignored, and LF, CRLF and CR
-    line endings are accepted.
+    Lines starting with `'>'` are header lines and all other lines are sequence lines.
+    Multiple sequence lines are joined into one sequence string. Sequences are converted
+    to uppercase, and spaces and trailing `'*'` characters are removed. A leading UTF-8
+    byte order mark (BOM) is ignored, and LF, CRLF and CR line endings are accepted.
+    When given a path, the file is read as UTF-8 text on first iteration.
 
     Args:
-        file_object: A file object to parse.
+        file_object: An open text file object or a path to a FASTA file. A `str` is
+            always treated as a file path, never as FASTA text; pass
+            `io.StringIO(text)` to parse a string.
 
     Yields:
-        Yields FastaRecords.
+        A `FastaRecord` for each entry in the FASTA input.
 
     Raises:
-        ValueError: If the file object contains text but no header line. An empty file
-            object, or one that contains only whitespace, yields no records instead.
+        ValueError: If the input contains text but no header line. An empty input, or
+            one that contains only whitespace, yields no records instead.
+        ValueError: If `file_object` is a path and the file is not UTF-8 encoded.
     """
-    fasta_text = file_object.read().removeprefix("\ufeff")
-    if "\r" in fasta_text:
-        fasta_text = fasta_text.replace("\r\n", "\n").replace("\r", "\n")
-    if not fasta_text.startswith("\n"):
-        fasta_text = "\n" + fasta_text
-
-    preamble, *blocks = fasta_text.split("\n>")
-    if not blocks and preamble.strip():
-        raise ValueError(
-            "No FASTA entries found, because no line starts with '>'. Check that this "
-            "is a FASTA file."
-        )
-
-    for block in blocks:
-        lines = block.split("\n")
-        header = lines[0].strip()
-        sequence = "".join(lines[1:]).replace(" ", "").rstrip("*").upper()
-        yield FastaRecord(header, sequence)
+    if isinstance(file_object, (str, os.PathLike)):
+        try:
+            with open(file_object, encoding="utf-8") as file:
+                fasta_text = file.read()
+            yield from _parse_fasta_text(fasta_text)
+        except UnicodeDecodeError as error:
+            raise ValueError(
+                f"Could not read '{file_object}', because it is not UTF-8 encoded. "
+                f"Save the file with UTF-8 encoding and try again."
+            ) from error
+        except ValueError as error:
+            raise ValueError(f"Could not read '{file_object}': {error}") from error
+    else:
+        yield from _parse_fasta_text(file_object.read())
 
 
 def write_fasta(
-    file_object: IO[str],
+    file_object: IO[str] | str | os.PathLike[str],
     fasta_records: Iterable[AbstractFastaRecord],
     line_width: int = 60,
-):
-    """Write a list of FASTA entries to a file object.
-
-    Args:
-        file_object: A file object to write to.
-        fasta_records: A list of FastaRecords.
-        line_width: The number of sequence characters per line, the default value is 60.
-            If -1, the sequence is not split into multiple lines.
-
-    Raises:
-        ValueError: If `line_width` is neither -1 nor a positive number.
-    """
-    _check_line_width(line_width)
-    for entry in fasta_records:
-        record_str = make_record_string(entry.header, entry.sequence, line_width)
-        file_object.write(record_str + "\n")
-
-
-def write_fasta_file(
-    path: str | os.PathLike[str],
-    fasta_records: Iterable[AbstractFastaRecord],
     append: bool = False,
-    line_width: int = 60,
 ) -> None:
-    """Write FASTA records to a file path, as UTF-8 text with LF line endings.
+    """Write FASTA records to an open file object or a file path.
 
-    Creates missing parent directories. When appending to a file that does not end with
-    a newline, adds one first, so that the first new record starts on its own line.
+    When given a path, writes UTF-8 text with LF line endings and creates missing
+    parent directories. All records are read before the output path is opened, so
+    writing a file in place (for example `write_fasta(path, parse_fasta(path))`) keeps
+    its entries. To rewrite a file in place, pass its path rather than an open file,
+    because opening the file for writing deletes its content first. When appending to a
+    path that does not end with a newline, adds one first so that the first new record
+    starts on its own line. For an open file object, the caller must ensure any
+    existing content ends with a newline.
 
     Args:
-        path: The path to the output FASTA file.
+        file_object: An open text file object or a path to the output FASTA file. A
+            `str` is always treated as a file path.
         fasta_records: The FASTA records to write.
-        append: If True, adds the records to the end of an existing file. Otherwise,
-            creates or overwrites the file. Defaults to False.
         line_width: The number of sequence characters per line. If -1, the sequence is
             not split into multiple lines. Defaults to 60.
+        append: If True, adds the records to the end of an existing file when
+            `file_object` is a path. Otherwise, creates or overwrites the file. Not
+            supported for open file objects. Defaults to False.
 
     Raises:
         ValueError: If `line_width` is neither -1 nor a positive number. An existing
             file is not changed in this case.
+        ValueError: If `append` is True and `file_object` is an open file object.
     """
     # Check before opening the file, because opening it with "w" deletes its content.
     _check_line_width(line_width)
 
-    output_path = pathlib.Path(path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    add_newline = append and _is_missing_final_newline(output_path)
-    mode = "a" if append else "w"
-    with open(output_path, mode, encoding="utf-8", newline="\n") as file:
-        if add_newline:
-            file.write("\n")
-        write_fasta(file, fasta_records, line_width)
+    if isinstance(file_object, (str, os.PathLike)):
+        # Consume records before opening so in-place rewrites do not truncate input.
+        records = list(fasta_records)
+        output_path = pathlib.Path(file_object)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        add_newline = append and _is_missing_final_newline(output_path)
+        mode = "a" if append else "w"
+        with open(output_path, mode, encoding="utf-8", newline="\n") as file:
+            if add_newline:
+                file.write("\n")
+            _write_fasta_records(file, records, line_width)
+    else:
+        if append:
+            raise ValueError(
+                "append=True is only supported when writing to a file path. Pass a "
+                "file path instead of an open file object."
+            )
+        _write_fasta_records(file_object, fasta_records, line_width)
 
 
 def make_record_string(header: str, sequence: str, line_width: int = -1) -> str:
@@ -166,6 +165,39 @@ def make_record_string(header: str, sequence: str, line_width: int = -1) -> str:
             [sequence[i : i + line_width] for i in range(0, len(sequence), line_width)]
         )
     return "\n".join(lines)
+
+
+def _parse_fasta_text(fasta_text: str) -> Generator[FastaRecord, None, None]:
+    """Parse raw FASTA text and yield `FastaRecord` objects."""
+    fasta_text = fasta_text.removeprefix("\ufeff")
+    if "\r" in fasta_text:
+        fasta_text = fasta_text.replace("\r\n", "\n").replace("\r", "\n")
+    if not fasta_text.startswith("\n"):
+        fasta_text = "\n" + fasta_text
+
+    preamble, *blocks = fasta_text.split("\n>")
+    if not blocks and preamble.strip():
+        raise ValueError(
+            "No FASTA entries found, because no line starts with '>'. Check that this "
+            "is a FASTA file."
+        )
+
+    for block in blocks:
+        lines = block.split("\n")
+        header = lines[0].strip()
+        sequence = "".join(lines[1:]).replace(" ", "").rstrip("*").upper()
+        yield FastaRecord(header, sequence)
+
+
+def _write_fasta_records(
+    file_object: IO[str],
+    fasta_records: Iterable[AbstractFastaRecord],
+    line_width: int,
+) -> None:
+    """Write FASTA records to an open file object."""
+    for entry in fasta_records:
+        record_str = make_record_string(entry.header, entry.sequence, line_width)
+        file_object.write(record_str + "\n")
 
 
 def _check_line_width(line_width: int) -> None:

@@ -4,7 +4,7 @@
 
 ### Added
 - The package now ships a `py.typed` marker, so type checkers use its type hints.
-- Added `io.write_fasta_file()`, which writes FASTA records to a file path.
+- `io.parse_fasta()` and `io.write_fasta()` now accept a file path (`str` or `os.PathLike`) in addition to an open file object, and `io.write_fasta()` accepts an `append` argument for paths.
 
 ### Changed
 - (!) Dropped Python 3.11 support; profasta now requires Python 3.12 or later.
@@ -13,10 +13,10 @@
 ### Fixed
 - Added the missing return type annotation of `DecoyWriter.with_tag()`.
 - An invalid `line_width` (0 or below -1) now raises a clear `ValueError` before the output file is opened. Previously, 0 emptied an existing file, and values below -1 wrote entries without their sequences.
-- `io.write_fasta()` no longer overwrites the last character when it is called repeatedly on a file opened for writing or appending. It no longer adds a missing newline itself; `ProteinDatabase.write_fasta()` and `write_decoy_fasta()` now do this reliably when appending.
-- FASTA files are now written with LF line endings on all platforms, including Windows.
+- `io.write_fasta()` no longer overwrites the last character when it is called repeatedly on a file opened for writing or appending. When appending to a path, it ensures the new entries start on a new line; for an open file object, it no longer seeks or modifies existing content.
+- FASTA files written by path now use LF line endings on all platforms, including Windows; for an open file object, line endings depend on how it was opened.
 - `io.parse_fasta()` no longer loses the first entry of files that start with a UTF-8 byte order mark (BOM), and no longer leaves carriage returns in sequences when the line endings have not been converted.
-- `io.parse_fasta()` now raises a `ValueError` for input that contains text but no FASTA entries, instead of silently returning nothing. `ProteinDatabase.add_fasta()` names the file in this error, and also when a file is not UTF-8 encoded.
+- `io.parse_fasta()` now raises a `ValueError` for input that contains text but no FASTA entries, instead of silently returning nothing. When given a file path, it names the file in this error and also when the file is not UTF-8 encoded.
 - `ProteinDatabase.add_fasta()` no longer adds part of the entries when an identifier occurs more than once in the file. The `KeyError` for duplicate identifiers now names them.
 - `ProteinDatabase.skipped_fasta_entries` now keeps the skipped headers of all files when several added files have the same name.
 - `ProteinDatabase.add_fasta()` with `overwrite=True` now logs one summary warning per file instead of one warning per overwritten entry.

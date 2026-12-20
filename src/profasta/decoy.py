@@ -88,9 +88,7 @@ def write_decoy_fasta(
         header = temp_writer.write(entry)
         fasta_records.append(profasta.io.FastaRecord(header, reversed_sequence))
 
-    profasta.io.write_fasta_file(
-        path, fasta_records, append=append, line_width=line_width
-    )
+    profasta.io.write_fasta(path, fasta_records, line_width=line_width, append=append)
 
 
 def _reverse_sequence(

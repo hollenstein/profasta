@@ -168,7 +168,9 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
         parsed_protein_entries: list[DatabaseEntry] = []
         skipped_entry_headers: list[str] = []
 
-        for record_index, fasta_record in enumerate(_read_fasta_records(path), start=1):
+        for record_index, fasta_record in enumerate(
+            profasta.io.parse_fasta(path), start=1
+        ):
             try:
                 parsed_header = parser.parse(fasta_record.header)
             except ValueError as error:
@@ -315,8 +317,8 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
                     profasta.io.FastaRecord(header, protein_entry.sequence)
                 )
 
-        profasta.io.write_fasta_file(
-            path, fasta_records, append=append, line_width=line_width
+        profasta.io.write_fasta(
+            path, fasta_records, line_width=line_width, append=append
         )
 
     def __getitem__(self, key: str) -> AbstractDatabaseEntry:
@@ -347,20 +349,6 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
             parts.append(f"skipped_entries={total_skipped}")
 
         return "ProteinDatabase(" + ", ".join(parts) + ")"
-
-
-def _read_fasta_records(path: PathLike) -> list[profasta.io.FastaRecord]:
-    """Read all records of a FASTA file and name the file if it cannot be read."""
-    try:
-        with open(path, encoding="utf-8") as file:
-            return list(profasta.io.parse_fasta(file))
-    except UnicodeDecodeError as error:
-        raise ValueError(
-            f"Could not read '{path}', because it is not UTF-8 encoded. Save the file "
-            f"with UTF-8 encoding and try again."
-        ) from error
-    except ValueError as error:
-        raise ValueError(f"Could not read '{path}': {error}") from error
 
 
 def _summarize_identifiers(identifiers: list[str], max_shown: int = 10) -> str:

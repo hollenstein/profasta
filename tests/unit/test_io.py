@@ -36,6 +36,32 @@ def test_parse_fasta_raises_value_error_on_text_without_header():
         list(profasta.io.parse_fasta(io.StringIO("id,sequence\nP1>2,MKKK\n")))
 
 
+@pytest.mark.parametrize("as_str", [False, True])
+def test_parse_fasta_accepts_path(tmp_path, as_str):
+    path = tmp_path / "test.fasta"
+    path.write_text(">H1\nMKKK\n>H2\nMAAA\n", encoding="utf-8")
+    target = str(path) if as_str else path
+    records = list(profasta.io.parse_fasta(target))
+    assert records == [
+        profasta.io.FastaRecord("H1", "MKKK"),
+        profasta.io.FastaRecord("H2", "MAAA"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "content, problem",
+    [
+        (b"id,sequence\nP1,MKKK\n", "No FASTA entries"),
+        (">H1 K\u00f6ln\nMKKK".encode("latin-1"), "not UTF-8 encoded"),
+    ],
+)
+def test_parse_fasta_path_errors_name_the_file(tmp_path, content, problem):
+    path = tmp_path / "wrong.fasta"
+    path.write_bytes(content)
+    with pytest.raises(ValueError, match=rf"wrong\.fasta.*{problem}"):
+        list(profasta.io.parse_fasta(path))
+
+
 class TestWriteFasta:
     def test_standard_write(self):
         buffer = io.StringIO()
@@ -68,12 +94,27 @@ class TestWriteFasta:
         with pytest.raises(ValueError, match="line_width"):
             profasta.io.write_fasta(io.StringIO(), [], line_width=line_width)
 
+    def test_append_with_open_file_raises_value_error(self):
+        with pytest.raises(ValueError, match="append"):
+            profasta.io.write_fasta(io.StringIO(), [], append=True)
 
-class TestWriteFastaFile:
+    @pytest.mark.parametrize("as_str", [False, True])
+    def test_accepts_path(self, tmp_path, as_str):
+        path = tmp_path / "sub" / "test.fasta"
+        target = str(path) if as_str else path
+        profasta.io.write_fasta(target, [profasta.io.FastaRecord("H1", "ACGT")])
+        assert path.read_bytes() == b">H1\nACGT\n"
+
+    def test_write_in_place_keeps_entries(self, tmp_path):
+        path = tmp_path / "test.fasta"
+        path.write_text(">H1\nmk kk*\n>H2\nmaaa\n", encoding="utf-8")
+        profasta.io.write_fasta(path, profasta.io.parse_fasta(path))
+        assert path.read_bytes() == b">H1\nMKKK\n>H2\nMAAA\n"
+
     @pytest.mark.parametrize("line_width, expected", [(-1, b">H1\nACGT\n"), (3, b">H1\nACG\nT\n")])
     def test_writes_lf_line_endings(self, tmp_path, line_width, expected):
         path = tmp_path / "test.fasta"
-        profasta.io.write_fasta_file(path, [profasta.io.FastaRecord("H1", "ACGT")], line_width=line_width)
+        profasta.io.write_fasta(path, [profasta.io.FastaRecord("H1", "ACGT")], line_width=line_width)
         assert path.read_bytes() == expected
 
     @pytest.mark.parametrize("line_width", [0, -2])
@@ -81,13 +122,19 @@ class TestWriteFastaFile:
         path = tmp_path / "test.fasta"
         path.write_bytes(b">H1\nACGT\n")
         with pytest.raises(ValueError, match="line_width"):
-            profasta.io.write_fasta_file(path, [profasta.io.FastaRecord("H2", "TGCA")], line_width=line_width)
+            profasta.io.write_fasta(path, [profasta.io.FastaRecord("H2", "TGCA")], line_width=line_width)
         assert path.read_bytes() == b">H1\nACGT\n"
 
     def test_append_creates_missing_file(self, tmp_path):
         path = tmp_path / "new.fasta"
-        profasta.io.write_fasta_file(path, [profasta.io.FastaRecord("H1", "ACGT")], append=True)
+        profasta.io.write_fasta(path, [profasta.io.FastaRecord("H1", "ACGT")], append=True)
         assert path.read_bytes() == b">H1\nACGT\n"
+
+    def test_append_adds_missing_newline(self, tmp_path):
+        path = tmp_path / "existing.fasta"
+        path.write_bytes(b">H1\nACGT")
+        profasta.io.write_fasta(path, [profasta.io.FastaRecord("H2", "TGCA")], append=True)
+        assert path.read_bytes() == b">H1\nACGT\n>H2\nTGCA\n"
 
 
 class TestMakeRecordString:
