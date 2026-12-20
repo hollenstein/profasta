@@ -52,10 +52,13 @@ def parse_fasta(
     """Parse a FASTA file or file path and yield `FastaRecord` objects.
 
     Lines starting with `'>'` are header lines and all other lines are sequence lines.
-    Multiple sequence lines are joined into one sequence string. Sequences are converted
-    to uppercase, and spaces and trailing `'*'` characters are removed. A leading UTF-8
-    byte order mark (BOM) is ignored, and LF, CRLF and CR line endings are accepted.
-    When given a path, the file is read as UTF-8 text on first iteration.
+    Blank lines and `';'` comment lines before the first header line are ignored.
+    Multiple sequence lines are joined into one sequence string. All whitespace is
+    removed from sequences, sequences are converted to uppercase, and trailing `'*'`
+    characters are removed. Other characters (such as digits, `'-'`, or internal `'*'`)
+    are kept. A leading UTF-8 byte order mark (BOM) is ignored, and LF, CRLF and CR
+    line endings are accepted. When given a path, the file is read as UTF-8 text on
+    first iteration.
 
     Args:
         file_object: An open text file object or a path to a FASTA file. A `str` is
@@ -68,6 +71,8 @@ def parse_fasta(
     Raises:
         ValueError: If the input contains text but no header line. An empty input, or
             one that contains only whitespace, yields no records instead.
+        ValueError: If text other than blank lines or `';'` comment lines appears
+            before the first header line.
         ValueError: If `file_object` is a path and the file is not UTF-8 encoded.
     """
     if isinstance(file_object, (str, os.PathLike)):
@@ -179,13 +184,20 @@ def _parse_fasta_text(fasta_text: str) -> Generator[FastaRecord, None, None]:
     if not blocks and preamble.strip():
         raise ValueError(
             "No FASTA entries found, because no line starts with '>'. Check that this "
-            "is a FASTA file."
+            "is a FASTA file and that there is no space before '>'."
         )
+    for line in preamble.split("\n"):
+        if line.strip() and not line.startswith(";"):
+            preview = line if len(line) <= 60 else f"{line[:60]}..."
+            raise ValueError(
+                f"Unexpected text before the first FASTA header: {preview!r}. "
+                f"Check for stray text or a leading space before '>'."
+            )
 
     for block in blocks:
         lines = block.split("\n")
         header = lines[0].strip()
-        sequence = "".join(lines[1:]).replace(" ", "").rstrip("*").upper()
+        sequence = "".join("".join(lines[1:]).split()).rstrip("*").upper()
         yield FastaRecord(header, sequence)
 
 

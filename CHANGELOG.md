@@ -8,6 +8,7 @@
 
 ### Changed
 - (!) Dropped Python 3.11 support; profasta now requires Python 3.12 or later.
+- (!) `io.parse_fasta()` now raises a `ValueError` when non-blank text other than `;` comment lines appears before the first `>` header, instead of silently ignoring it.
 - Removed the class attributes `UniprotParser.header_pattern`, `UniprotParser.field_names`, `UniprotWriter.field_names`, `UniprotLikeParser.field_pattern`, and `UniprotLikeWriter.tag_names`. (`UniprotLikeParser.tag_names` is kept.)
 
 ### Fixed
@@ -15,6 +16,7 @@
 - An invalid `line_width` (0 or below -1) now raises a clear `ValueError` before the output file is opened. Previously, 0 emptied an existing file, and values below -1 wrote entries without their sequences.
 - `io.write_fasta()` no longer overwrites the last character when it is called repeatedly on a file opened for writing or appending. When appending to a path, it ensures the new entries start on a new line; for an open file object, it no longer seeks or modifies existing content.
 - FASTA files written by path now use LF line endings on all platforms, including Windows; for an open file object, line endings depend on how it was opened.
+- `io.parse_fasta()` now removes all whitespace (such as tabs) from sequences before stripping trailing `*` characters.
 - `io.parse_fasta()` no longer loses the first entry of files that start with a UTF-8 byte order mark (BOM), and no longer leaves carriage returns in sequences when the line endings have not been converted.
 - `io.parse_fasta()` now raises a `ValueError` for input that contains text but no FASTA entries, instead of silently returning nothing. When given a file path, it names the file in this error and also when the file is not UTF-8 encoded.
 - `ProteinDatabase.add_fasta()` no longer adds part of the entries when an identifier occurs more than once in the file. The `KeyError` for duplicate identifiers now names them.

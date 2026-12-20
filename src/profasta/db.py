@@ -116,8 +116,9 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
                 within a file or across the imported files.
             ValueError: If `skip_invalid` is `False` and a FASTA header cannot be parsed
                 by `header_parser`.
-            ValueError: If the file is not UTF-8 encoded, or if it contains text but no
-                FASTA entries. This is raised regardless of `skip_invalid`.
+            ValueError: If the file is not UTF-8 encoded, contains text before the first
+                header, or contains text but no FASTA entries. This is raised regardless
+                of `skip_invalid`.
         """
         db = cls()
         for path in paths:
@@ -160,8 +161,9 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
                 within a file or across the imported files.
             ValueError: If `skip_invalid` is `False` and a FASTA header cannot be parsed
                 by `header_parser`.
-            ValueError: If the file is not UTF-8 encoded, or if it contains text but no
-                FASTA entries. This is raised regardless of `skip_invalid`.
+            ValueError: If the file is not UTF-8 encoded, contains text before the first
+                header, or contains text but no FASTA entries. This is raised regardless
+                of `skip_invalid`.
         """
         fasta_name = fasta_name if fasta_name is not None else pathlib.Path(path).name
         parser = get_parser(header_parser)

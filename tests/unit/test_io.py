@@ -11,7 +11,10 @@ import profasta.io
         (">H1\nMKKK\n>H2\nMAAA", "H1", "MKKK"),
         (">H1\nMKKK\nRRR", "H1", "MKKKRRR"),
         (">H1\nMKK K\nRR R", "H1", "MKKKRRR"),
+        (">H1\nMKK\tK\nRR\tR* \t", "H1", "MKKKRRR"),
+        (">H1\nmkk*1-2*\n", "H1", "MKK*1-2"),
         (">H1\nMKKK\nRRR*", "H1", "MKKKRRR"),
+        ("\n  \n; legacy comment\n>H1\nMKKK\n", "H1", "MKKK"),
         ("\ufeff>H1\nMKKK\n>H2\nMAAA", "H1", "MKKK"),
         (">H1\r\nMKKK\r\nRRR*\r\n", "H1", "MKKKRRR"),
         (">H1\rMKKK\rRRR\r", "H1", "MKKKRRR"),
@@ -31,9 +34,16 @@ def test_parse_fasta_yields_no_records_from_blank_input(fasta_content):
     assert list(profasta.io.parse_fasta(io.StringIO(fasta_content))) == []
 
 
-def test_parse_fasta_raises_value_error_on_text_without_header():
-    with pytest.raises(ValueError):
-        list(profasta.io.parse_fasta(io.StringIO("id,sequence\nP1>2,MKKK\n")))
+@pytest.mark.parametrize("fasta_content", ["id,sequence\nP1>2,MKKK\n", "; only a comment\n"])
+def test_parse_fasta_raises_value_error_on_text_without_header(fasta_content):
+    with pytest.raises(ValueError, match="No FASTA entries"):
+        list(profasta.io.parse_fasta(io.StringIO(fasta_content)))
+
+
+@pytest.mark.parametrize("fasta_content", [" >H1\nMKKK\n>H2\nMAAA\n", "stray text\n>H1\nMKKK\n"])
+def test_parse_fasta_raises_value_error_on_text_before_first_header(fasta_content):
+    with pytest.raises(ValueError, match="before the first FASTA header"):
+        list(profasta.io.parse_fasta(io.StringIO(fasta_content)))
 
 
 @pytest.mark.parametrize("as_str", [False, True])
