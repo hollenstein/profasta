@@ -7,8 +7,10 @@ Functions:
         a FASTA file.
 """
 
+from __future__ import annotations
+
+import os
 from copy import deepcopy
-from os import PathLike
 
 import profasta.io
 from profasta.db import ProteinDatabase
@@ -44,13 +46,13 @@ def create_decoy_db(
 
 def write_decoy_fasta(
     db: ProteinDatabase,
-    path: PathLike,
+    path: str | os.PathLike[str],
     append: bool = False,
     decoy_tag: str = "rev_",
     keep_nterm: bool = False,
     keep_nterm_methionine: bool = True,
     line_width: int = 60,
-):
+) -> None:
     """Write decoy sequences derived from a ProteinDatabase to a FASTA file.
 
     For each entry in the database the sequence is reversed (optionally keeping the

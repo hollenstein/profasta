@@ -257,3 +257,11 @@ class TestProteinDatabase:
 
         with pytest.raises(TypeError, match="Invalid header_writer"):
             db.write_fasta(out_path, header_writer=invalid_writer)
+
+    @pytest.mark.parametrize("make_paths", [list, lambda p: (x for x in p)])
+    def test_from_fasta_raises_type_error_for_collection_of_paths(self, tmp_path, make_paths):
+        path = tmp_path / "a.fasta"
+        path.write_text(">sp|P1|E1\nMKKK\n", encoding="utf-8")
+
+        with pytest.raises(TypeError, match=r"from_fasta\(\*paths\)"):
+            profasta.db.ProteinDatabase.from_fasta(make_paths([path]))

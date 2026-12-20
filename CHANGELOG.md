@@ -16,6 +16,8 @@
 
 ### Fixed
 - Added the missing return type annotation of `DecoyWriter.with_tag()`.
+- Corrected path type annotations in `db.py` and `decoy.py` to `str | os.PathLike[str]`, added missing return annotations, and annotated `ProteinDatabase.from_fasta()` to return `Self`.
+- `ProteinDatabase.from_fasta()` now raises a `TypeError` pointing to `from_fasta(*paths)` when given a non-path argument such as a list or generator of paths.
 - An invalid `line_width` (0 or below -1) now raises a clear `ValueError` before the output file is opened. Previously, 0 emptied an existing file, and values below -1 wrote entries without their sequences.
 - `io.write_fasta()` no longer overwrites the last character when it is called repeatedly on a file opened for writing or appending. When appending to a path, it ensures the new entries start on a new line; for an open file object, it no longer seeks or modifies existing content.
 - FASTA files written by path now use LF line endings on all platforms, including Windows; for an open file object, line endings depend on how it was opened.

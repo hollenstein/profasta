@@ -14,11 +14,11 @@ from __future__ import annotations
 
 import inspect
 import logging
+import os
 import pathlib
 from collections import Counter
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
-from os import PathLike
 from typing import (
     Protocol,
     Self,
@@ -82,21 +82,21 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
     added_fasta_files: list[str]
     skipped_fasta_entries: dict[str, list[str]]
 
-    def __init__(self):
-        self._db = {}
+    def __init__(self) -> None:
+        self._db: dict[str, AbstractDatabaseEntry] = {}
         self.added_fasta_files = []
         self.skipped_fasta_entries = {}
 
     @classmethod
     def from_fasta(
         cls,
-        *paths: PathLike,
+        *paths: str | os.PathLike[str],
         header_parser: str
         | AbstractHeaderParser
         | type[AbstractHeaderParser] = "uniprot_like",
         overwrite: bool = False,
         skip_invalid: bool = False,
-    ) -> ProteinDatabase:
+    ) -> Self:
         """Create a ProteinDatabase from one or more FASTA files.
 
         A convenience constructor that creates a new database and immediately populates
@@ -123,6 +123,9 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
             A `ProteinDatabase` with all entries from the supplied FASTA files.
 
         Raises:
+            TypeError: If any argument in `paths` is not a `str` or `os.PathLike`, for
+                example a list or generator of paths (pass `from_fasta(*paths)`
+                instead).
             TypeError: If `header_parser` is neither a `str` nor a class or instance
                 with a callable `parse` method.
             KeyError: If `header_parser` is a `str` that is not registered in the
@@ -135,6 +138,13 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
                 header, or contains text but no FASTA entries. This is raised regardless
                 of `skip_invalid`.
         """
+        for path in paths:
+            if not isinstance(path, (str, os.PathLike)):
+                raise TypeError(
+                    f"from_fasta() expects file paths (str or os.PathLike), not "
+                    f"{type(path).__name__}. To pass several paths, unpack them: "
+                    f"from_fasta(*paths)."
+                )
         db = cls()
         for path in paths:
             db.add_fasta(
@@ -147,14 +157,14 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
 
     def add_fasta(
         self,
-        path: PathLike,
+        path: str | os.PathLike[str],
         header_parser: str
         | AbstractHeaderParser
         | type[AbstractHeaderParser] = "uniprot_like",
         fasta_name: str | None = None,
         overwrite: bool = False,
         skip_invalid: bool = False,
-    ):
+    ) -> None:
         """Add protein entries from a FASTA file to the database.
 
         Args:
@@ -270,7 +280,9 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
                 f"be parsed with the '{parser_name}' parser."
             )
 
-    def add_entry(self, protein_entry: AbstractDatabaseEntry, overwrite: bool = False):
+    def add_entry(
+        self, protein_entry: AbstractDatabaseEntry, overwrite: bool = False
+    ) -> None:
         """Add a protein entry to the database.
 
         Args:
@@ -315,14 +327,14 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
 
     def write_fasta(
         self,
-        path: PathLike,
+        path: str | os.PathLike[str],
         append: bool = False,
         header_writer: str
         | AbstractHeaderWriter
         | type[AbstractHeaderWriter]
         | None = None,
         line_width: int = 60,
-    ):
+    ) -> None:
         """Write all protein entries in the database to a FASTA file.
 
         Parent directories of `path` are created automatically if they do not exist.
@@ -361,7 +373,7 @@ class ProteinDatabase(Mapping[str, AbstractDatabaseEntry]):
     def __getitem__(self, key: str) -> AbstractDatabaseEntry:
         return self._db[key]
 
-    def __contains__(self, identifier) -> bool:
+    def __contains__(self, identifier: object) -> bool:
         return identifier in self._db
 
     def __iter__(self) -> Iterator[str]:
