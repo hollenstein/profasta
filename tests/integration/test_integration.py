@@ -132,3 +132,17 @@ def test_append_starts_on_a_new_line(tmp_path, write_function, expected_record, 
 
     write_function(db, path, append=True)
     assert path.read_bytes() == b">x\nMA\n" + expected_record
+
+
+def test_top_level_exports():
+    expected = {
+        "FastaRecord": profasta.io.FastaRecord,
+        "ParsedHeader": profasta.parser.ParsedHeader,
+        "parse_fasta": profasta.io.parse_fasta,
+        "write_fasta": profasta.io.write_fasta,
+        "register_parser": profasta.parser.register_parser,
+        "register_writer": profasta.parser.register_writer,
+    }
+    for name, obj in expected.items():
+        assert name in profasta.__all__
+        assert getattr(profasta, name) is obj
